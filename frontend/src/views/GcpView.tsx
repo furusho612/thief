@@ -46,7 +46,7 @@ import type {
 import { GcpSidebar } from './GcpSidebar';
 import { FacetBar, type Filters } from '../components/FacetBar';
 import { DataTable } from '../components/DataTable';
-import { SelectionCount } from '../components/SelectionCount';
+import { SelectionCount } from '../components/primitives';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { Drawer } from '../components/Drawer/Drawer';
 import { Icons } from '../components/icons/Icons';

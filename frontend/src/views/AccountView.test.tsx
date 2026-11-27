@@ -569,6 +569,35 @@ describe('AccountView のリソース一覧の選択数 (issue 0244)', () => {
     // ヘッダは全選択済みなので、クリックで全解除になりバーが消える
     fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
     expect(selectionCount()).toBeNull();
+
+    // 0 件からヘッダで全選択すると全行が選ばれる
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBe('2 / 2 選択中');
+  });
+
+  it('ファセットで絞った表示中の行をヘッダで全選択でき、分母は絞り込み前の全行数のまま', () => {
+    const { container } = renderView();
+
+    // Env:prod で web-01 だけを表示する
+    const envFacet = Array.from(container.querySelectorAll('.facet')).find((el) =>
+      el.textContent?.includes('Env:prod'),
+    );
+    expect(envFacet, 'facet Env:prod').not.toBeUndefined();
+    fireEvent.click(envFacet!);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBe('1 / 2 選択中');
+  });
+
+  it('Drawer 内のテーブルには選択数バーを出さない', () => {
+    const { container } = renderView();
+
+    // 行のクリックで Drawer を開く (チェックボックスではないため選択は変わらない)
+    fireEvent.click(container.querySelector('tbody tr')!);
+    const drawer = container.querySelector('.drawer');
+    expect(drawer).not.toBeNull();
+    expect(drawer!.querySelector('.selection-count')).toBeNull();
   });
 
   it('列フィルタで隠れた選択行も選択数に含み、分母は一覧の全行数にする', () => {

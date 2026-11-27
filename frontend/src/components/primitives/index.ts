@@ -13,3 +13,5 @@ export { SearchField } from './SearchField';
 export type { SearchFieldProps } from './SearchField';
 export { Stat } from './Stat';
 export type { StatProps } from './Stat';
+export { SelectionCount } from './SelectionCount';
+export type { SelectionCountProps } from './SelectionCount';

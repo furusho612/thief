@@ -87,7 +87,7 @@ import { Sidebar } from '../components/Sidebar';
 import { StatsRow } from '../components/StatsRow';
 import { FacetBar, type Filters } from '../components/FacetBar';
 import { DataTable } from '../components/DataTable';
-import { SelectionCount } from '../components/SelectionCount';
+import { SelectionCount } from '../components/primitives';
 import { useRowSelection } from '../hooks/useRowSelection';
 import { SSOExpiredBanner } from '../components/SSOExpiredBanner';
 import { ErrorBanner } from '../components/ErrorBanner';

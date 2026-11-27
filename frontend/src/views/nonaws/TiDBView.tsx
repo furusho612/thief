@@ -2,7 +2,6 @@
 import { useMemo, useState } from 'react';
 import { useTiDBClusters, useTiDBCost, useTiDBProjects } from '../../api/queries';
 import { DataTable } from '../../components/DataTable';
-import { SelectionCount } from '../../components/SelectionCount';
 import { useRowSelection } from '../../hooks/useRowSelection';
 import { MonthlyCostPanel } from '../../components/MonthlyCostPanel';
 import { Icons } from '../../components/icons/Icons';
@@ -11,7 +10,7 @@ import { ErrorBanner } from '../../components/ErrorBanner';
 import { aggregateTiDBCost, type TiDBCostGroupBy } from '../../lib/costAggregateTiDB';
 import { defaultMonthRange, lastMonthsRange } from '../../lib/monthRange';
 import type { TiDBCostRow } from '../../types/nonaws';
-import { Button, SearchField } from '../../components/primitives';
+import { Button, SearchField, SelectionCount } from '../../components/primitives';
 
 type Tab = 'clusters' | 'cost';
 

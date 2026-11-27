@@ -2,7 +2,7 @@
 
 ## develop
 
-- [ADD] AWS、Google Cloud、TiDB Cloud のリソース一覧で、チェックした行の件数を「選択数 / 総数」で表示する (1 件以上チェックすると表の直上に出し、行のチェック、ヘッダの全選択、全解除に追随する。総数は Resources と同じ一覧の全行数で、ファセットや列フィルタで絞っても変わらない。issue 0244)
+- [ADD] AWS、Google Cloud、TiDB Cloud のリソース一覧で、チェックした行の件数を「選択数 / 総数」で表示する (1 件以上チェックすると表の直上に出し、行のチェック、ヘッダの全選択、全解除に追随する。総数はファセットや列フィルタを適用する前の一覧の全行数で、絞り込んでも変わらない。issue 0244)
   - @sfuruya0612
 - [ADD] Web / CLI / TUI に Amazon OpenSearch Service のドメイン一覧を追加する (OpenSearch のサイドバーを Analytics に、`thief opensearch` の一覧コマンドを追加し、`GET /api/aws/profiles/{profile}/opensearch` でドメインを返す。一覧は Domain、State、Version、Instance、Nodes、Endpoint、Region を表示し、Drawer と TUI の Overview で Resource ID、Engine version、データノードのインスタンスタイプとノード数、マスターノードのインスタンスタイプとノード数、EBS storage、Endpoint、VPC、Encryption at rest、Node-to-node encryption、HTTPS enforcement、Region を表示する。`ListDomainNames` の結果を 5 件ずつ `DescribeDomains` に渡し、ドメインごとの `ListTags` は同時実行数 10 で取得する。タグの取得に失敗したドメインは一覧の表示を続けて `Tags (fetch failed)` を出す。FR-2、FR-10、FR-29)
   - @sfuruya0612

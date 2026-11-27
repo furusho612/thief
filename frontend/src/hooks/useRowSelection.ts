@@ -2,7 +2,7 @@
 // 選択数は現在の一覧に存在する行だけで数えるため、取得結果から消えた行の id は
 // 集合に残っていても表示に影響させない。
 import { useCallback, useMemo, useState } from 'react';
-import type { DataTableSelection } from '../components/DataTable';
+import type { DataTableSelection } from '../components/tables/selection';
 
 export interface RowSelectionResult<T extends { id: string }> {
   selection: DataTableSelection<T>;
