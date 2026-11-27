@@ -55,6 +55,12 @@
   min-height: 0;
   border-right: 1px solid var(--line-1);
 }
+.nonaws-table-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
 .nonaws-list-filter {
   display: flex;
   align-items: center;

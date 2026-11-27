@@ -46,6 +46,8 @@ import type {
 import { GcpSidebar } from './GcpSidebar';
 import { FacetBar, type Filters } from '../components/FacetBar';
 import { DataTable } from '../components/DataTable';
+import { SelectionCount } from '../components/SelectionCount';
+import { useRowSelection } from '../hooks/useRowSelection';
 import { Drawer } from '../components/Drawer/Drawer';
 import { Icons } from '../components/icons/Icons';
 import { ErrorBanner } from '../components/ErrorBanner';
@@ -88,6 +90,7 @@ function GcpRowsPanel<TRow extends BaseRow>({
   const [filters, setFilters] = useState<Filters>({});
 
   const selected = rows.find((r) => r.id === selectedId) ?? null;
+  const { selection, selectedCount } = useRowSelection(rows);
 
   const filtered = useMemo(() => {
     return rows.filter((r) => {
@@ -123,6 +126,8 @@ function GcpRowsPanel<TRow extends BaseRow>({
 
       {!workbench && facets}
 
+      <SelectionCount selected={selectedCount} total={rows.length} />
+
       {/* 表と Drawer を .main-row で包む (issue 0213)。standard では縦積み (overlay の Drawer は
           流れの外)、workbench では docked の Drawer が右 / 下に列として並ぶ。 */}
       <div className={`main-row${drawerPos === 'bottom' ? ' drawer-bottom' : ''}`}>
@@ -132,6 +137,7 @@ function GcpRowsPanel<TRow extends BaseRow>({
           onSelect={(r) => onSelectId(r.id)}
           selectedId={selectedId}
           isLoading={isLoading}
+          selection={selection}
         />
 
         <Drawer

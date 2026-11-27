@@ -18,7 +18,8 @@
     "hint": "It recovers automatically once the backend starts"
   },
   "dataTable": {
-    "filterPlaceholder": "Filter…"
+    "filterPlaceholder": "Filter…",
+    "selectionCount": "{{selected}} / {{total}} selected"
   },
   "panes": {
     "label": "Pane {{index}}",

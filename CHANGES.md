@@ -2,6 +2,8 @@
 
 ## develop
 
+- [ADD] AWS、Google Cloud、TiDB Cloud のリソース一覧で、チェックした行の件数を「選択数 / 総数」で表示する (1 件以上チェックすると表の直上に出し、行のチェック、ヘッダの全選択、全解除に追随する。総数は Resources と同じ一覧の全行数で、ファセットや列フィルタで絞っても変わらない。issue 0244)
+  - @sfuruya0612
 - [ADD] Web / CLI / TUI に Amazon OpenSearch Service のドメイン一覧を追加する (OpenSearch のサイドバーを Analytics に、`thief opensearch` の一覧コマンドを追加し、`GET /api/aws/profiles/{profile}/opensearch` でドメインを返す。一覧は Domain、State、Version、Instance、Nodes、Endpoint、Region を表示し、Drawer と TUI の Overview で Resource ID、Engine version、データノードのインスタンスタイプとノード数、マスターノードのインスタンスタイプとノード数、EBS storage、Endpoint、VPC、Encryption at rest、Node-to-node encryption、HTTPS enforcement、Region を表示する。`ListDomainNames` の結果を 5 件ずつ `DescribeDomains` に渡し、ドメインごとの `ListTags` は同時実行数 10 で取得する。タグの取得に失敗したドメインは一覧の表示を続けて `Tags (fetch failed)` を出す。FR-2、FR-10、FR-29)
   - @sfuruya0612
 - [ADD] Web の AWS ビューに Access Logs を追加し、ALB、CloudFront、WAF のアクセスログをアクセス元の IP と URI で集計できるようにする (S3 のログは Athena、WAF の CloudWatch Logs のログは Logs Insights で集計する。ソースの検出、ログの有効、テーブルの選択、パーティション投影を含む DDL のコピー、期間とコストの制限、ジョブの取り消し、ソース別の内訳、CloudFront の origin の ALB を IP 集計から外す処理を含む。thief は DDL を実行せず、ソース間の重複も排除しない。ADR 0037、FR-32。issue 0235、0236、0237、0238、0239、0240)
