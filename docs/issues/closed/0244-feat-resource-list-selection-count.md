@@ -2,6 +2,7 @@
 
 Created: 2026-11-27
 Model: DeepSeek V4.1 Flash
+Completed: 2026-11-27
 Branch: feature/resource-list-selection-count
 
 ## 目的
@@ -33,15 +34,26 @@ AWS、Google Cloud、TiDB Cloud のリソース一覧で、行のチェックボ
 
 ## 完了条件
 
-- [ ] AWS、Google Cloud、TiDB Cloud のリソース一覧で行を 1 件以上チェックすると、表の直上に `<選択数> / <総数>` が表示される
-- [ ] 1 件もチェックしていないときはバーを描画しない
-- [ ] 行のチェック、ヘッダの全選択、ヘッダの全解除に件数が追随する
-- [ ] ファセットや列フィルタで隠れた選択行も選択数に含まれ、分母はファセット適用前の一覧の全行数になる
-- [ ] 一覧の取得結果から消えた行の id は選択数に含まれない
-- [ ] Drawer 内のテーブルと Access Logs のテーブルにはバーが出ない
-- [ ] `useRowSelection` のテストが、選択数が現在の行だけを数えることと選択の更新を検証する
-- [ ] `SelectionCount` のテストが、0 件で描画しないことと `<選択数> / <総数>` を表示することを検証する
-- [ ] `mise run check` が通る
+- [x] AWS、Google Cloud、TiDB Cloud のリソース一覧で行を 1 件以上チェックすると、表の直上に `<選択数> / <総数>` が表示される
+- [x] 1 件もチェックしていないときはバーを描画しない
+- [x] 行のチェック、ヘッダの全選択、ヘッダの全解除に件数が追随する
+- [x] ファセットや列フィルタで隠れた選択行も選択数に含まれ、分母はファセット適用前の一覧の全行数になる
+- [x] 一覧の取得結果から消えた行の id は選択数に含まれない
+- [x] Drawer 内のテーブルと Access Logs のテーブルにはバーが出ない
+- [x] `useRowSelection` のテストが、選択数が現在の行だけを数えることと選択の更新を検証する
+- [x] `SelectionCount` のテストが、0 件で描画しないことと `<選択数> / <総数>` を表示することを検証する
+- [x] `mise run check` が通る
+
+## 解決方法
+
+- `frontend/src/components/DataTable.tsx` の `DataTableSelection` を `frontend/src/components/tables/selection.ts` へ分離し、選択状態を持つフックと `DataTable` が同じ型を参照するようにした。`DataTable` の挙動は変えていない。
+- `frontend/src/hooks/useRowSelection.ts` を追加した。選択 id の集合を持ち、`rows` の id との積集合を選択数として返す。取得結果から消えた行は数えない。
+- `frontend/src/components/primitives/SelectionCount.tsx` を追加し、`primitives/index.ts` から再輸出した。選択数が 0 のときは `null` を返し、1 件以上なら `role="status"` のバーに `<選択数> / <総数> 選択中` を出す。文言は `app` 名前空間の `dataTable.selectionCount` (ja/en) に置いた。
+- `frontend/src/views/AccountView.tsx`、`frontend/src/views/GcpView.tsx`、`frontend/src/views/nonaws/TiDBView.tsx` で `useRowSelection` を使い、`DataTable` に `selection` を渡した。`SelectionCount` は `.main-row` の直前に置き、総数は AWS が `allResources.length`、Google Cloud が `rows.length`、TiDB Cloud が `clusterRows.length` にした。TiDB Cloud は右の表を `.nonaws-table-pane` で縦積みに包んだ。
+- `frontend/src/styles/primitives.css` に `.selection-count`、`frontend/src/styles/features/nonaws.css` に `.nonaws-table-pane` を追加した。
+- `useRowSelection` 2 件、`SelectionCount` 2 件、`AccountView` 4 件、`GcpView` 1 件、`TiDBView` 1 件のテストを追加した。ヘッダの全選択、ファセットで絞った表示中の全選択、列フィルタで隠れた選択の維持、Drawer にバーが出ないことを含む。
+- `CHANGES.md` の `## develop` に [ADD] を追記した。
+- レビュー指摘を受けて `SelectionCount` を `components/primitives/` へ移し、`DataTableSelection` を `components/tables/selection.ts` へ分離した。
 
 ## 関連
 
