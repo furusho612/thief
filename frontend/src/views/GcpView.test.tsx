@@ -370,3 +370,34 @@ describe('GcpView の一覧の上段 (Layout = workbench、issue 0212)', () => {
     expect(main.querySelector(':scope > .facets')).toBeNull();
   });
 });
+
+describe('GcpView のリソース一覧の選択数 (issue 0244)', () => {
+  const SECOND_ROW = { ...CLOUD_RUN_ROW, id: 'run-2', name: 'other-service' };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    globalThis.fetch = vi.fn().mockImplementation(() => new Promise(() => {}));
+    mocks.useGcpResources.mockReturnValue({
+      data: [CLOUD_RUN_ROW, SECOND_ROW],
+      isLoading: false,
+      error: null,
+    });
+  });
+
+  it('行をチェックすると表の直上に選択数 / 総数を出し、全解除で消す', () => {
+    const { container } = renderSplit();
+    const main = container.querySelector('.main')!;
+    expect(container.querySelector('.selection-count')).toBeNull();
+
+    fireEvent.click(container.querySelector('tbody input.cb') as HTMLInputElement);
+    expect(container.querySelector('.selection-count')?.textContent).toBe('1 / 2 選択中');
+    // バーは表と Drawer を包む .main-row の直前にある
+    expect(main.querySelector(':scope > .main-row')!.previousElementSibling?.className).toBe(
+      'selection-count',
+    );
+
+    // ヘッダは一部選択 (indeterminate) なので、クリックで全解除になりバーが消える
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(container.querySelector('.selection-count')).toBeNull();
+  });
+});

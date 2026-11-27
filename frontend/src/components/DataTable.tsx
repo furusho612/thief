@@ -2,17 +2,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { filterText, type ColumnDef } from './tables/columns';
+import type { DataTableSelection } from './tables/selection';
 import { Loading } from './Loading';
 import { useColumnResize } from '../hooks/useColumnResize';
-
-// DataTableSelection は行のチェックボックス列を外から制御するための props。
-// 渡した一覧では選択状態を呼び出し側が持ち、渡さない一覧は従来どおり内部 state を使う。
-export interface DataTableSelection<T> {
-  selected: ReadonlySet<string>;
-  onChange: (next: Set<string>) => void;
-  // false の行にはチェックボックスを描かない。
-  isSelectable: (row: T) => boolean;
-}
 
 export interface DataTableProps<T extends { id: string; state?: string }> {
   rows: T[];

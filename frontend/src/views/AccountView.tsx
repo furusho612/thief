@@ -87,6 +87,8 @@ import { Sidebar } from '../components/Sidebar';
 import { StatsRow } from '../components/StatsRow';
 import { FacetBar, type Filters } from '../components/FacetBar';
 import { DataTable } from '../components/DataTable';
+import { SelectionCount } from '../components/primitives';
+import { useRowSelection } from '../hooks/useRowSelection';
 import { SSOExpiredBanner } from '../components/SSOExpiredBanner';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { AccessLogsView } from './AccessLogsView';
@@ -162,6 +164,7 @@ function ServicePanel<TRaw, TRow extends BaseRow>({
 
   const allResources = data ?? [];
   const selected = allResources.find((r) => r.id === selectedId) ?? null;
+  const { selection, selectedCount } = useRowSelection(allResources);
 
   const filtered = useMemo(() => {
     return allResources.filter((r) => {
@@ -226,6 +229,8 @@ function ServicePanel<TRaw, TRow extends BaseRow>({
 
       {!workbench && facets}
 
+      <SelectionCount selected={selectedCount} total={allResources.length} />
+
       {/* 表と Drawer を .main-row で包む (issue 0213)。standard では縦積み (overlay の Drawer は
           流れの外)、workbench では docked の Drawer が右 / 下に列として並ぶ。 */}
       <div className={`main-row${drawerPos === 'bottom' ? ' drawer-bottom' : ''}`}>
@@ -235,6 +240,7 @@ function ServicePanel<TRaw, TRow extends BaseRow>({
           onSelect={(r) => onSelectId(r.id)}
           selectedId={selectedId}
           isLoading={isLoading}
+          selection={selection}
         />
 
         <Drawer

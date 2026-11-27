@@ -18,7 +18,8 @@
     "hint": "backend が起動すると自動で復帰します"
   },
   "dataTable": {
-    "filterPlaceholder": "フィルター…"
+    "filterPlaceholder": "フィルター…",
+    "selectionCount": "{{selected}} / {{total}} 選択中"
   },
   "panes": {
     "label": "ペイン {{index}}",

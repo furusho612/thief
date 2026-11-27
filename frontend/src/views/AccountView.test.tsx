@@ -511,6 +511,108 @@ describe('AccountView の一覧取得に追随した時系列の再取得', () =
   });
 });
 
+describe('AccountView のリソース一覧の選択数 (issue 0244)', () => {
+  const EC2_ROWS = [
+    {
+      id: 'i-1',
+      name: 'web-01',
+      state: 'running',
+      region: 'ap-northeast-1',
+      instanceType: 't3.micro',
+      az: 'ap-northeast-1a',
+      privateIp: '10.0.0.1',
+      publicIp: '',
+      vpcId: 'vpc-1',
+      tags: { Env: 'prod' },
+    },
+    {
+      id: 'i-2',
+      name: 'web-02',
+      state: 'stopped',
+      region: 'ap-northeast-1',
+      instanceType: 't3.micro',
+      az: 'ap-northeast-1c',
+      privateIp: '10.0.0.2',
+      publicIp: '',
+      vpcId: 'vpc-1',
+      tags: { Env: 'stg' },
+    },
+  ];
+
+  function selectionCount(): string | null {
+    return document.querySelector('.selection-count')?.textContent ?? null;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    globalThis.fetch = vi.fn().mockImplementation(() => new Promise(() => {}));
+    mocks.useCost.mockReturnValue({ data: [], isLoading: false, error: null });
+    mocks.useResources.mockReturnValue({ data: EC2_ROWS, isLoading: false, error: null });
+  });
+
+  it('行をチェックすると表の直上に選択数 / 総数を出し、全解除で消す', () => {
+    const { container } = renderView();
+    const main = container.querySelector('.main')!;
+    expect(selectionCount()).toBeNull();
+
+    const rowChecks = container.querySelectorAll('tbody input.cb');
+    fireEvent.click(rowChecks[0]);
+    expect(selectionCount()).toBe('1 / 2 選択中');
+    // バーは表と Drawer を包む .main-row の直前にある
+    expect(main.querySelector(':scope > .main-row')!.previousElementSibling?.className).toBe(
+      'selection-count',
+    );
+
+    fireEvent.click(rowChecks[1]);
+    expect(selectionCount()).toBe('2 / 2 選択中');
+
+    // ヘッダは全選択済みなので、クリックで全解除になりバーが消える
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBeNull();
+
+    // 0 件からヘッダで全選択すると全行が選ばれる
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBe('2 / 2 選択中');
+  });
+
+  it('ファセットで絞った表示中の行をヘッダで全選択でき、分母は絞り込み前の全行数のまま', () => {
+    const { container } = renderView();
+
+    // Env:prod で web-01 だけを表示する
+    const envFacet = Array.from(container.querySelectorAll('.facet')).find((el) =>
+      el.textContent?.includes('Env:prod'),
+    );
+    expect(envFacet, 'facet Env:prod').not.toBeUndefined();
+    fireEvent.click(envFacet!);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+
+    fireEvent.click(container.querySelector('thead input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBe('1 / 2 選択中');
+  });
+
+  it('Drawer 内のテーブルには選択数バーを出さない', () => {
+    const { container } = renderView();
+
+    // 行のクリックで Drawer を開く (チェックボックスではないため選択は変わらない)
+    fireEvent.click(container.querySelector('tbody tr')!);
+    const drawer = container.querySelector('.drawer');
+    expect(drawer).not.toBeNull();
+    expect(drawer!.querySelector('.selection-count')).toBeNull();
+  });
+
+  it('列フィルタで隠れた選択行も選択数に含み、分母は一覧の全行数にする', () => {
+    const { container } = renderView();
+    fireEvent.click(container.querySelector('tbody input.cb') as HTMLInputElement);
+    expect(selectionCount()).toBe('1 / 2 選択中');
+
+    // web-01 を隠すと表示中の行は web-02 だけになるが、選択数と総数は変わらない
+    const nameFilter = container.querySelector('.dt-col-filter') as HTMLInputElement;
+    fireEvent.change(nameFilter, { target: { value: 'web-02' } });
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(selectionCount()).toBe('1 / 2 選択中');
+  });
+});
+
 describe('AccountView の一覧の上段 (Layout = workbench、issue 0212)', () => {
   const EC2_ROWS = [
     {

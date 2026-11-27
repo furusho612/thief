@@ -220,6 +220,20 @@
   margin-left: auto;
 }
 
+/* リソース一覧で選んだ行の件数 (SelectionCount)。表の直上に右寄せの細いバーとして出す。 */
+.selection-count {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line-1);
+  background: var(--bg-1);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
 .table-wrap {
   flex: 1;
   min-height: 0;
