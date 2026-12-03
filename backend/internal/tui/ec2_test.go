@@ -49,7 +49,7 @@ func TestEC2Row_CellsAndOverview(t *testing.T) {
 		PrivateIP: "10.0.0.1", LaunchTime: now.Add(-90 * time.Minute),
 	}}
 
-	wantCells := []string{"web", "running", "t3.micro", "ap-northeast-1", "c", "10.0.0.1", dash, "1h 30m"}
+	wantCells := []string{"web", "i-1", "running", "t3.micro", "ap-northeast-1", "c", "10.0.0.1", dash, "1h 30m"}
 	if got := r.Cells(); !reflect.DeepEqual(got, wantCells) {
 		t.Errorf("Cells = %v, want %v", got, wantCells)
 	}
@@ -76,7 +76,7 @@ func TestEC2Row_EmptyValuesFollowWebUI(t *testing.T) {
 	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	r := ec2Row{region: "ap-northeast-1", now: now, res: aws.EC2Resource{ID: "i-1", Name: "web", State: "stopped"}}
 
-	wantCells := []string{"web", "stopped", "", "ap-northeast-1", "", "", dash, dash}
+	wantCells := []string{"web", "i-1", "stopped", "", "ap-northeast-1", "", "", dash, dash}
 	if got := r.Cells(); !reflect.DeepEqual(got, wantCells) {
 		t.Errorf("Cells = %q, want %q", got, wantCells)
 	}
@@ -113,8 +113,8 @@ func TestEC2Service_LoadWrapsErrorAndSetsRegion(t *testing.T) {
 	if rows[0].ID() != "i-1" || rows[0].Name() != "web" {
 		t.Errorf("row = %q %q, want i-1 web", rows[0].ID(), rows[0].Name())
 	}
-	if rows[0].Cells()[3] != "us-west-2" {
-		t.Errorf("region cell = %q, want us-west-2", rows[0].Cells()[3])
+	if rows[0].Cells()[4] != "us-west-2" {
+		t.Errorf("region cell = %q, want us-west-2", rows[0].Cells()[4])
 	}
 	// State() は Web UI の StatusBadge と同じ生の値を返す。aws.NormalizeState の updating にはしない。
 	if rows[0].State() != "pending" {

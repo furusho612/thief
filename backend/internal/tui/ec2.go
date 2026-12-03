@@ -30,6 +30,7 @@ func (s *ec2Service) Title() string { return "EC2" }
 func (s *ec2Service) Columns() []Column {
 	return []Column{
 		{Title: "Name"},
+		{Title: "Instance ID"},
 		{Title: "State"},
 		{Title: "Type"},
 		{Title: "Region"},
@@ -78,6 +79,7 @@ func (r ec2Row) State() string { return r.res.State }
 func (r ec2Row) Cells() []string {
 	return []string{
 		r.res.Name,
+		r.res.ID,
 		r.State(),
 		r.res.InstanceType,
 		r.region,
