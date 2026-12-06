@@ -1,6 +1,7 @@
 # 購入済みの RI と Savings Plans の一覧を active なものだけにする
 
 - Created: 2026-12-07
+- Completed: 2026-12-07
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-active-only
 
@@ -25,12 +26,12 @@ frontend は変更しない。
 
 ## 完了条件
 
-- [ ] EC2、RDS、ElastiCache、OpenSearch の購入済み RI の一覧が、State が `active` のものだけになる。
-- [ ] Savings Plans の購入済み一覧が、State が `active` のものだけになる。
-- [ ] 一覧がすべて `active` 以外のとき、空配列になる。
-- [ ] 変換のテストが、`active` と `retired` を混ぜた入力で `active` だけを返すことを固定する。
-- [ ] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
-- [ ] `mise run check` が成功する。
+- [x] EC2、RDS、ElastiCache、OpenSearch の購入済み RI の一覧が、State が `active` のものだけになる。
+- [x] Savings Plans の購入済み一覧が、State が `active` のものだけになる。
+- [x] 一覧がすべて `active` 以外のとき、空配列になる。
+- [x] 変換のテストが、`active` と `retired` を混ぜた入力で `active` だけを返すことを固定する。
+- [x] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
