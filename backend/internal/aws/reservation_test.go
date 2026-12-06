@@ -741,6 +741,9 @@ func assertServiceFilter(t *testing.T, got *cetypes.Expression, service string) 
 	if diff := cmp.Diff([]string{service}, got.Dimensions.Values); diff != "" {
 		t.Errorf("Filter values mismatch (-want +got):\n%s", diff)
 	}
+	if len(got.Dimensions.MatchOptions) != 0 {
+		t.Errorf("Filter MatchOptions = %v, want empty", got.Dimensions.MatchOptions)
+	}
 }
 
 func assertServiceGroupBy(t *testing.T, got []cetypes.GroupDefinition) {

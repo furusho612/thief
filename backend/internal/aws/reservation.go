@@ -55,6 +55,18 @@ func (s ReservationService) costExplorerService() string {
 	}
 }
 
+// reservationServiceFilter は RI のカバレッジと使用率の取得用に、SERVICE 次元の完全一致
+// フィルタを組み立てる。GetReservationCoverage と GetReservationUtilization は MatchOptions を
+// 受け付けないため、設定しない。
+func reservationServiceFilter(service string) cetypes.Expression {
+	return cetypes.Expression{
+		Dimensions: &cetypes.DimensionValues{
+			Key:    cetypes.DimensionService,
+			Values: []string{service},
+		},
+	}
+}
+
 // ReservationSummary は 1 サービス分の RI のカバレッジ、使用率、購入済み一覧を保持する。
 type ReservationSummary struct {
 	StartTime         string                           `json:"start_time"`
@@ -194,7 +206,7 @@ func GetReservationSummary(ctx context.Context, q ReservationQuery) (Reservation
 func getReservationSummary(ctx context.Context, client reservationAPI, q ReservationQuery, list func(context.Context, ReservationService) ([]ReservedInstanceResource, error)) (ReservationSummary, error) {
 	start, end := reservationDateRange(q.Start, q.End)
 	period := &cetypes.DateInterval{Start: aws.String(start), End: aws.String(end)}
-	filter := costDimensionFilter(cetypes.DimensionService, []string{q.Service.costExplorerService()})
+	filter := reservationServiceFilter(q.Service.costExplorerService())
 	gran := costGranularity(q.Granularity)
 
 	var (
