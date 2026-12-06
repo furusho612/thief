@@ -1,6 +1,7 @@
 # Savings Plans の購入推奨の生成と取得の API を追加する
 
 - Created: 2026-12-06
+- Completed: 2026-12-06
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-recommendations
 
@@ -43,17 +44,17 @@ API は 2 本を追加する。
 
 ## 完了条件
 
-- [ ] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」のうち、生成の開始と生成済みの推奨の取得ができる。画面は後続の issue で作る。
-- [ ] 種類、対象期間、予約期間、支払い方式に受け付けない値が来たとき、400 `BAD_REQUEST` を返す。
-- [ ] `NextPageToken` が返るとき、2 ページ目も取得して `Recommendations` を連結する。
-- [ ] 合計の削減額と削減率が、行の値の合計から計算される。
-- [ ] 既定値の空文字と明示値が同じキャッシュキーになる。
-- [ ] SSO のトークンが期限切れのとき、2 つのエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
-- [ ] 生成の開始は 2 回目も取得関数を呼び、キャッシュしない。取得は 2 回目にキャッシュから返る。
-- [ ] `cacheInvalidateExcluded` に `savings-plans-recommendations` が入る。
-- [ ] backend の 3 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
-- [ ] 推奨が空のとき、`recommendations` が `null` ではなく空配列になる。
-- [ ] `mise run check` が成功する。
+- [x] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」のうち、生成の開始と生成済みの推奨の取得ができる。画面は後続の issue で作る。
+- [x] 種類、対象期間、予約期間、支払い方式に受け付けない値が来たとき、400 `BAD_REQUEST` を返す。
+- [x] `NextPageToken` が返るとき、2 ページ目も取得して `Recommendations` を連結する。
+- [x] 合計の削減額と削減率が、行の値の合計から計算される。
+- [x] 既定値の空文字と明示値が同じキャッシュキーになる。
+- [x] SSO のトークンが期限切れのとき、2 つのエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
+- [x] 生成の開始は 2 回目も取得関数を呼び、キャッシュしない。取得は 2 回目にキャッシュから返る。
+- [x] `cacheInvalidateExcluded` に `savings-plans-recommendations` が入る。
+- [x] backend の 3 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
+- [x] 推奨が空のとき、`recommendations` が `null` ではなく空配列になる。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
