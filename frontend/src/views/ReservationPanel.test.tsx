@@ -79,6 +79,7 @@ function reservationRaw(
         net_ri_savings: 25,
       },
     ],
+    utilization_details: [],
     reserved_instances: [],
     ...overrides,
   };
@@ -238,6 +239,7 @@ const SAVINGS_PLANS: SavingsPlansSummaryRaw = {
     unused_commitment: 23,
     net_savings: 45.75,
   },
+  utilization_details: [],
   savings_plans: [
     {
       id: 'sp-1',

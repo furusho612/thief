@@ -18,23 +18,31 @@ import (
 )
 
 // fakeReservationAPI は reservationAPI の手書きフェイク。受け取った入力を値でコピーして
-// 保持し、設定された出力またはエラーを返す。Savings Plans カバレッジはページごとに出力を
-// 切り替えられるよう、呼び出し順に savingsCoverageOutputs を消費する。
+// 保持し、設定された出力またはエラーを返す。GetReservationUtilization は GroupBy の有無で
+// 時系列の取得と Subscription ID 単位の取得を区別し、別のフィールドに記録する。
+// Savings Plans カバレッジと使用率の詳細はページごとに出力を切り替えられるよう、呼び出し順に
+// 出力のスライスを消費する。
 type fakeReservationAPI struct {
-	coverageInput           *costexplorer.GetReservationCoverageInput
-	utilizationInput        *costexplorer.GetReservationUtilizationInput
-	savingsCoverageInputs   []costexplorer.GetSavingsPlansCoverageInput
-	savingsUtilizationInput *costexplorer.GetSavingsPlansUtilizationInput
+	coverageInput                   *costexplorer.GetReservationCoverageInput
+	utilizationInput                *costexplorer.GetReservationUtilizationInput
+	utilizationDetailInput          *costexplorer.GetReservationUtilizationInput
+	savingsCoverageInputs           []costexplorer.GetSavingsPlansCoverageInput
+	savingsUtilizationInput         *costexplorer.GetSavingsPlansUtilizationInput
+	savingsUtilizationDetailsInputs []costexplorer.GetSavingsPlansUtilizationDetailsInput
 
-	coverageOutput           *costexplorer.GetReservationCoverageOutput
-	utilizationOutput        *costexplorer.GetReservationUtilizationOutput
-	savingsCoverageOutputs   []*costexplorer.GetSavingsPlansCoverageOutput
-	savingsUtilizationOutput *costexplorer.GetSavingsPlansUtilizationOutput
+	coverageOutput                   *costexplorer.GetReservationCoverageOutput
+	utilizationOutput                *costexplorer.GetReservationUtilizationOutput
+	utilizationDetailOutput          *costexplorer.GetReservationUtilizationOutput
+	savingsCoverageOutputs           []*costexplorer.GetSavingsPlansCoverageOutput
+	savingsUtilizationOutput         *costexplorer.GetSavingsPlansUtilizationOutput
+	savingsUtilizationDetailsOutputs []*costexplorer.GetSavingsPlansUtilizationDetailsOutput
 
-	coverageErr           error
-	utilizationErr        error
-	savingsCoverageErr    error
-	savingsUtilizationErr error
+	coverageErr                  error
+	utilizationErr               error
+	utilizationDetailErr         error
+	savingsCoverageErr           error
+	savingsUtilizationErr        error
+	savingsUtilizationDetailsErr error
 }
 
 func (f *fakeReservationAPI) GetReservationCoverage(_ context.Context, params *costexplorer.GetReservationCoverageInput, _ ...func(*costexplorer.Options)) (*costexplorer.GetReservationCoverageOutput, error) {
@@ -51,6 +59,16 @@ func (f *fakeReservationAPI) GetReservationCoverage(_ context.Context, params *c
 
 func (f *fakeReservationAPI) GetReservationUtilization(_ context.Context, params *costexplorer.GetReservationUtilizationInput, _ ...func(*costexplorer.Options)) (*costexplorer.GetReservationUtilizationOutput, error) {
 	in := *params
+	if len(params.GroupBy) > 0 {
+		f.utilizationDetailInput = &in
+		if f.utilizationDetailErr != nil {
+			return nil, f.utilizationDetailErr
+		}
+		if f.utilizationDetailOutput != nil {
+			return f.utilizationDetailOutput, nil
+		}
+		return &costexplorer.GetReservationUtilizationOutput{}, nil
+	}
 	f.utilizationInput = &in
 	if f.utilizationErr != nil {
 		return nil, f.utilizationErr
@@ -84,6 +102,19 @@ func (f *fakeReservationAPI) GetSavingsPlansUtilization(_ context.Context, param
 		return f.savingsUtilizationOutput, nil
 	}
 	return &costexplorer.GetSavingsPlansUtilizationOutput{}, nil
+}
+
+func (f *fakeReservationAPI) GetSavingsPlansUtilizationDetails(_ context.Context, params *costexplorer.GetSavingsPlansUtilizationDetailsInput, _ ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansUtilizationDetailsOutput, error) {
+	in := *params
+	f.savingsUtilizationDetailsInputs = append(f.savingsUtilizationDetailsInputs, in)
+	if f.savingsUtilizationDetailsErr != nil {
+		return nil, f.savingsUtilizationDetailsErr
+	}
+	index := len(f.savingsUtilizationDetailsInputs) - 1
+	if index < len(f.savingsUtilizationDetailsOutputs) {
+		return f.savingsUtilizationDetailsOutputs[index], nil
+	}
+	return &costexplorer.GetSavingsPlansUtilizationDetailsOutput{}, nil
 }
 
 // emptyReservedInstances は購入済み RI が無いことを表す取得関数。このファイルの取得層の
@@ -393,6 +424,143 @@ func TestSavingsPlansUtilizationResource(t *testing.T) {
 	})
 }
 
+// TestReservationUtilizationDetailResources は Subscription ID ごとのグループを 1 行ずつにし、
+// 属性、使用率、購入時間、実使用時間、未使用時間を写すことを固定する。属性キーは大文字小文字を
+// 区別せず、台数が解析できないときは 0 になる。
+func TestReservationUtilizationDetailResources(t *testing.T) {
+	t.Run("groups are converted with attributes and utilization", func(t *testing.T) {
+		out := &costexplorer.GetReservationUtilizationOutput{
+			UtilizationsByTime: []cetypes.UtilizationByTime{
+				{
+					Groups: []cetypes.ReservationUtilizationGroup{{
+						Value: aws.String("sub-1"),
+						Attributes: map[string]string{
+							"InstanceType":      "m5.large",
+							"NumberOfInstances": "3",
+							"Scope":             "Region",
+							"Platform":          "Linux/UNIX",
+							"StartDateTime":     "2026-01-01T00:00:00Z",
+							"EndDateTime":       "2027-01-01T00:00:00Z",
+						},
+						Utilization: &cetypes.ReservationAggregates{
+							UtilizationPercentage: aws.String("75%"),
+							PurchasedHours:        aws.String("30"),
+							TotalActualHours:      aws.String("22.5"),
+							UnusedHours:           aws.String("7.5"),
+						},
+					}},
+				},
+				{
+					Groups: []cetypes.ReservationUtilizationGroup{
+						{
+							// 属性キーの大文字小文字が異なっても値を取り出す。
+							Value: aws.String("sub-2"),
+							Attributes: map[string]string{
+								"instanceType":      "db.r5.large",
+								"numberOfInstances": "not a number",
+								"scope":             "Availability Zone",
+								"platform":          "Linux/UNIX",
+								"startdatetime":     "2026-02-01T00:00:00Z",
+								"enddatetime":       "2027-02-01T00:00:00Z",
+							},
+						},
+						{
+							// 属性が無いグループは空文字と 0 になる。
+							Value: aws.String("sub-3"),
+						},
+					},
+				},
+			},
+		}
+		want := []ReservationUtilizationDetailResource{
+			{
+				SubscriptionID:        "sub-1",
+				InstanceType:          "m5.large",
+				Count:                 3,
+				Scope:                 "Region",
+				Platform:              "Linux/UNIX",
+				StartTime:             "2026-01-01T00:00:00Z",
+				EndTime:               "2027-01-01T00:00:00Z",
+				UtilizationPercentage: 75,
+				PurchasedHours:        30,
+				TotalActualHours:      22.5,
+				UnusedHours:           7.5,
+			},
+			{
+				SubscriptionID: "sub-2",
+				InstanceType:   "db.r5.large",
+				Count:          0,
+				Scope:          "Availability Zone",
+				Platform:       "Linux/UNIX",
+				StartTime:      "2026-02-01T00:00:00Z",
+				EndTime:        "2027-02-01T00:00:00Z",
+			},
+			{SubscriptionID: "sub-3"},
+		}
+		if diff := cmp.Diff(want, reservationUtilizationDetailResources(out)); diff != "" {
+			t.Errorf("reservation utilization details mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("empty result is non-nil empty slice", func(t *testing.T) {
+		got := reservationUtilizationDetailResources(&costexplorer.GetReservationUtilizationOutput{})
+		if got == nil {
+			t.Fatal("reservation utilization details is nil, want empty slice")
+		}
+		if len(got) != 0 {
+			t.Errorf("len = %d, want 0", len(got))
+		}
+	})
+}
+
+// TestSavingsPlansUtilizationDetailResources は ARN ごとの使用率とコミットメント、純節約額を
+// 写すことを固定する。Utilization と Savings が無い詳細はゼロ値になる。
+func TestSavingsPlansUtilizationDetailResources(t *testing.T) {
+	t.Run("details are converted", func(t *testing.T) {
+		out := &costexplorer.GetSavingsPlansUtilizationDetailsOutput{
+			SavingsPlansUtilizationDetails: []cetypes.SavingsPlansUtilizationDetail{
+				{
+					SavingsPlanArn: aws.String("arn:aws:savingsplans::123456789012:savingsplan/sp-1"),
+					Utilization: &cetypes.SavingsPlansUtilization{
+						UtilizationPercentage: aws.String("80%"),
+						TotalCommitment:       aws.String("100"),
+						UsedCommitment:        aws.String("80"),
+						UnusedCommitment:      aws.String("20"),
+					},
+					Savings: &cetypes.SavingsPlansSavings{NetSavings: aws.String("5.5")},
+				},
+				{
+					SavingsPlanArn: aws.String("arn:aws:savingsplans::123456789012:savingsplan/sp-2"),
+				},
+			},
+		}
+		want := []SavingsPlansUtilizationDetailResource{
+			{
+				ARN:                   "arn:aws:savingsplans::123456789012:savingsplan/sp-1",
+				UtilizationPercentage: 80,
+				TotalCommitment:       100,
+				UsedCommitment:        80,
+				UnusedCommitment:      20,
+				NetSavings:            5.5,
+			},
+			{ARN: "arn:aws:savingsplans::123456789012:savingsplan/sp-2"},
+		}
+		if diff := cmp.Diff(want, savingsPlansUtilizationDetailResources(out)); diff != "" {
+			t.Errorf("savings plans utilization details mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("empty result is non-nil empty slice", func(t *testing.T) {
+		got := savingsPlansUtilizationDetailResources(&costexplorer.GetSavingsPlansUtilizationDetailsOutput{})
+		if got == nil {
+			t.Fatal("savings plans utilization details is nil, want empty slice")
+		}
+		if len(got) != 0 {
+			t.Errorf("len = %d, want 0", len(got))
+		}
+	})
+}
+
 // TestGetReservationSummarySendsInputs は 4 サービスそれぞれで Cost Explorer へ送る
 // SERVICE の値、期間、粒度、Metrics と、変換結果を固定する。
 func TestGetReservationSummarySendsInputs(t *testing.T) {
@@ -422,6 +590,27 @@ func TestGetReservationSummarySendsInputs(t *testing.T) {
 			},
 		}},
 	}
+	utilizationDetailOutput := &costexplorer.GetReservationUtilizationOutput{
+		UtilizationsByTime: []cetypes.UtilizationByTime{{
+			Groups: []cetypes.ReservationUtilizationGroup{{
+				Value: aws.String("sub-1"),
+				Attributes: map[string]string{
+					"InstanceType":      "m5.large",
+					"NumberOfInstances": "2",
+					"Scope":             "Region",
+					"Platform":          "Linux/UNIX",
+					"StartDateTime":     "2026-01-01T00:00:00Z",
+					"EndDateTime":       "2027-01-01T00:00:00Z",
+				},
+				Utilization: &cetypes.ReservationAggregates{
+					UtilizationPercentage: aws.String("75%"),
+					PurchasedHours:        aws.String("30"),
+					TotalActualHours:      aws.String("22.5"),
+					UnusedHours:           aws.String("7.5"),
+				},
+			}},
+		}},
+	}
 
 	tests := []struct {
 		name           string
@@ -435,7 +624,7 @@ func TestGetReservationSummarySendsInputs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			client := &fakeReservationAPI{coverageOutput: coverageOutput, utilizationOutput: utilizationOutput}
+			client := &fakeReservationAPI{coverageOutput: coverageOutput, utilizationOutput: utilizationOutput, utilizationDetailOutput: utilizationDetailOutput}
 			query := ReservationQuery{
 				Profile:     "prod",
 				Region:      "ap-northeast-1",
@@ -449,19 +638,25 @@ func TestGetReservationSummarySendsInputs(t *testing.T) {
 				t.Fatalf("getReservationSummary: %v", err)
 			}
 
-			if client.coverageInput == nil || client.utilizationInput == nil {
+			if client.coverageInput == nil || client.utilizationInput == nil || client.utilizationDetailInput == nil {
 				t.Fatal("Cost Explorer was not called")
 			}
 			assertDateInterval(t, client.coverageInput.TimePeriod, "2026-11-01", "2026-12-01")
 			assertDateInterval(t, client.utilizationInput.TimePeriod, "2026-11-01", "2026-12-01")
+			assertDateInterval(t, client.utilizationDetailInput.TimePeriod, "2026-11-01", "2026-12-01")
 			assertServiceFilter(t, client.coverageInput.Filter, tt.costExplorerID)
 			assertServiceFilter(t, client.utilizationInput.Filter, tt.costExplorerID)
+			assertServiceFilter(t, client.utilizationDetailInput.Filter, tt.costExplorerID)
 			if got := client.coverageInput.Granularity; got != cetypes.GranularityMonthly {
 				t.Errorf("coverage granularity = %q, want %q", got, cetypes.GranularityMonthly)
 			}
 			if got := client.utilizationInput.Granularity; got != cetypes.GranularityMonthly {
 				t.Errorf("utilization granularity = %q, want %q", got, cetypes.GranularityMonthly)
 			}
+			if got := client.utilizationDetailInput.Granularity; got != "" {
+				t.Errorf("utilization detail granularity = %q, want empty (GroupBy forbids Granularity)", got)
+			}
+			assertDimensionGroupBy(t, client.utilizationDetailInput.GroupBy, "SUBSCRIPTION_ID")
 			if diff := cmp.Diff([]string{"Hour", "Cost"}, client.coverageInput.Metrics); diff != "" {
 				t.Errorf("coverage metrics mismatch (-want +got):\n%s", diff)
 			}
@@ -485,6 +680,19 @@ func TestGetReservationSummarySendsInputs(t *testing.T) {
 					TotalActualHours:      22.5,
 					UnusedHours:           7.5,
 					NetRISavings:          4.2,
+				}},
+				UtilizationDetails: []ReservationUtilizationDetailResource{{
+					SubscriptionID:        "sub-1",
+					InstanceType:          "m5.large",
+					Count:                 2,
+					Scope:                 "Region",
+					Platform:              "Linux/UNIX",
+					StartTime:             "2026-01-01T00:00:00Z",
+					EndTime:               "2027-01-01T00:00:00Z",
+					UtilizationPercentage: 75,
+					PurchasedHours:        30,
+					TotalActualHours:      22.5,
+					UnusedHours:           7.5,
 				}},
 				ReservedInstances: []ReservedInstanceResource{},
 			}
@@ -522,19 +730,36 @@ func TestGetSavingsPlansSummarySendsInputs(t *testing.T) {
 			Savings: &cetypes.SavingsPlansSavings{NetSavings: aws.String("5.5")},
 		},
 	}
-	client := &fakeReservationAPI{savingsCoverageOutputs: []*costexplorer.GetSavingsPlansCoverageOutput{coverageOutput}, savingsUtilizationOutput: utilizationOutput}
+	utilizationDetailsOutput := &costexplorer.GetSavingsPlansUtilizationDetailsOutput{
+		SavingsPlansUtilizationDetails: []cetypes.SavingsPlansUtilizationDetail{{
+			SavingsPlanArn: aws.String("arn:aws:savingsplans::123456789012:savingsplan/sp-1"),
+			Utilization: &cetypes.SavingsPlansUtilization{
+				UtilizationPercentage: aws.String("80%"),
+				TotalCommitment:       aws.String("100"),
+				UsedCommitment:        aws.String("80"),
+				UnusedCommitment:      aws.String("20"),
+			},
+			Savings: &cetypes.SavingsPlansSavings{NetSavings: aws.String("5.5")},
+		}},
+	}
+	client := &fakeReservationAPI{
+		savingsCoverageOutputs:           []*costexplorer.GetSavingsPlansCoverageOutput{coverageOutput},
+		savingsUtilizationOutput:         utilizationOutput,
+		savingsUtilizationDetailsOutputs: []*costexplorer.GetSavingsPlansUtilizationDetailsOutput{utilizationDetailsOutput},
+	}
 	got, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
 	if err != nil {
 		t.Fatalf("getSavingsPlansSummary: %v", err)
 	}
 
-	if len(client.savingsCoverageInputs) != 1 || client.savingsUtilizationInput == nil {
-		t.Fatalf("Cost Explorer was not called as expected: coverage calls=%d utilization call=%v", len(client.savingsCoverageInputs), client.savingsUtilizationInput != nil)
+	if len(client.savingsCoverageInputs) != 1 || client.savingsUtilizationInput == nil || len(client.savingsUtilizationDetailsInputs) != 1 {
+		t.Fatalf("Cost Explorer was not called as expected: coverage calls=%d utilization call=%v detail calls=%d",
+			len(client.savingsCoverageInputs), client.savingsUtilizationInput != nil, len(client.savingsUtilizationDetailsInputs))
 	}
 	coverageInput := client.savingsCoverageInputs[0]
 	assertDateInterval(t, coverageInput.TimePeriod, "2026-11-01", "2026-12-01")
 	assertDateInterval(t, client.savingsUtilizationInput.TimePeriod, "2026-11-01", "2026-12-01")
-	assertServiceGroupBy(t, coverageInput.GroupBy)
+	assertDimensionGroupBy(t, coverageInput.GroupBy, "SERVICE")
 	if got := coverageInput.Granularity; got != "" {
 		t.Errorf("coverage granularity = %q, want empty (GroupBy forbids Granularity)", got)
 	}
@@ -543,6 +768,19 @@ func TestGetSavingsPlansSummarySendsInputs(t *testing.T) {
 	}
 	if got := client.savingsUtilizationInput.Granularity; got != cetypes.GranularityDaily {
 		t.Errorf("utilization granularity = %q, want %q", got, cetypes.GranularityDaily)
+	}
+	detailsInput := client.savingsUtilizationDetailsInputs[0]
+	assertDateInterval(t, detailsInput.TimePeriod, "2026-11-01", "2026-12-01")
+	wantDataType := []cetypes.SavingsPlansDataType{
+		cetypes.SavingsPlansDataTypeAttributes,
+		cetypes.SavingsPlansDataTypeUtilization,
+		cetypes.SavingsPlansDataTypeSavings,
+	}
+	if diff := cmp.Diff(wantDataType, detailsInput.DataType); diff != "" {
+		t.Errorf("utilization details DataType mismatch (-want +got):\n%s", diff)
+	}
+	if detailsInput.NextToken != nil {
+		t.Errorf("utilization details NextToken = %q, want nil", ptrStr(detailsInput.NextToken))
 	}
 
 	want := SavingsPlansSummary{
@@ -563,6 +801,14 @@ func TestGetSavingsPlansSummarySendsInputs(t *testing.T) {
 			UnusedCommitment:      20,
 			NetSavings:            5.5,
 		},
+		UtilizationDetails: []SavingsPlansUtilizationDetailResource{{
+			ARN:                   "arn:aws:savingsplans::123456789012:savingsplan/sp-1",
+			UtilizationPercentage: 80,
+			TotalCommitment:       100,
+			UsedCommitment:        80,
+			UnusedCommitment:      20,
+			NetSavings:            5.5,
+		}},
 		SavingsPlans: []SavingsPlanResource{},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -643,6 +889,79 @@ func TestGetSavingsPlansCoveragesStopsAtLastPage(t *testing.T) {
 	}
 }
 
+// TestGetSavingsPlansUtilizationDetailsPaginates は NextToken を辿って 2 ページ目も取得し、
+// ARN ごとの詳細を連結することを固定する。MaxResults の既定は 20 のため、ページを辿らないと
+// 21 件目以降が欠落する。
+func TestGetSavingsPlansUtilizationDetailsPaginates(t *testing.T) {
+	first := &costexplorer.GetSavingsPlansUtilizationDetailsOutput{
+		SavingsPlansUtilizationDetails: []cetypes.SavingsPlansUtilizationDetail{{
+			SavingsPlanArn: aws.String("arn:sp-1"),
+		}},
+		NextToken: aws.String("page-2"),
+	}
+	second := &costexplorer.GetSavingsPlansUtilizationDetailsOutput{
+		SavingsPlansUtilizationDetails: []cetypes.SavingsPlansUtilizationDetail{{
+			SavingsPlanArn: aws.String("arn:sp-2"),
+		}},
+	}
+	client := &fakeReservationAPI{savingsUtilizationDetailsOutputs: []*costexplorer.GetSavingsPlansUtilizationDetailsOutput{first, second}}
+	period := &cetypes.DateInterval{Start: aws.String("2026-11-01"), End: aws.String("2026-11-30")}
+
+	got, err := getSavingsPlansUtilizationDetails(context.Background(), client, period)
+	if err != nil {
+		t.Fatalf("getSavingsPlansUtilizationDetails: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("details length = %d, want 2", len(got))
+	}
+	if arn := ptrStr(got[0].SavingsPlanArn); arn != "arn:sp-1" {
+		t.Errorf("first ARN = %q, want arn:sp-1", arn)
+	}
+	if arn := ptrStr(got[1].SavingsPlanArn); arn != "arn:sp-2" {
+		t.Errorf("second ARN = %q, want arn:sp-2", arn)
+	}
+	if len(client.savingsUtilizationDetailsInputs) != 2 {
+		t.Fatalf("calls = %d, want 2", len(client.savingsUtilizationDetailsInputs))
+	}
+	if firstInput := client.savingsUtilizationDetailsInputs[0].NextToken; firstInput != nil {
+		t.Errorf("first NextToken = %q, want nil", ptrStr(firstInput))
+	}
+	if next := ptrStr(client.savingsUtilizationDetailsInputs[1].NextToken); next != "page-2" {
+		t.Errorf("second NextToken = %q, want page-2", next)
+	}
+}
+
+// TestGetSavingsPlansUtilizationDetailsStopsAtLastPage は最終ページの NextToken が nil のときと
+// 空文字のときの両方で取得を止めることを固定する。
+func TestGetSavingsPlansUtilizationDetailsStopsAtLastPage(t *testing.T) {
+	tests := []struct {
+		name      string
+		nextToken *string
+	}{
+		{name: "nil", nextToken: nil},
+		{name: "empty string", nextToken: aws.String("")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client := &fakeReservationAPI{
+				savingsUtilizationDetailsOutputs: []*costexplorer.GetSavingsPlansUtilizationDetailsOutput{{NextToken: tt.nextToken}},
+			}
+			period := &cetypes.DateInterval{Start: aws.String("2026-11-01"), End: aws.String("2026-11-30")}
+
+			got, err := getSavingsPlansUtilizationDetails(context.Background(), client, period)
+			if err != nil {
+				t.Fatalf("getSavingsPlansUtilizationDetails: %v", err)
+			}
+			if len(got) != 0 {
+				t.Errorf("details length = %d, want 0", len(got))
+			}
+			if len(client.savingsUtilizationDetailsInputs) != 1 {
+				t.Errorf("calls = %d, want 1", len(client.savingsUtilizationDetailsInputs))
+			}
+		})
+	}
+}
+
 // TestReservationSummariesAreNonNilWhenEmpty は取得結果が空のとき、リストのフィールドが
 // null ではなく空配列になることを固定する。
 func TestReservationSummariesAreNonNilWhenEmpty(t *testing.T) {
@@ -658,18 +977,18 @@ func TestReservationSummariesAreNonNilWhenEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getReservationSummary: %v", err)
 	}
-	if reservation.Coverage == nil || reservation.Utilization == nil || reservation.ReservedInstances == nil {
-		t.Errorf("reservation lists must be non-nil: coverage=%v utilization=%v reserved=%v",
-			reservation.Coverage, reservation.Utilization, reservation.ReservedInstances)
+	if reservation.Coverage == nil || reservation.Utilization == nil || reservation.UtilizationDetails == nil || reservation.ReservedInstances == nil {
+		t.Errorf("reservation lists must be non-nil: coverage=%v utilization=%v utilization_details=%v reserved=%v",
+			reservation.Coverage, reservation.Utilization, reservation.UtilizationDetails, reservation.ReservedInstances)
 	}
 
 	savings, err := getSavingsPlansSummary(context.Background(), &fakeReservationAPI{}, "2026-11-01", "2026-12-01", emptySavingsPlans)
 	if err != nil {
 		t.Fatalf("getSavingsPlansSummary: %v", err)
 	}
-	if savings.Coverage == nil || savings.SavingsPlans == nil {
-		t.Errorf("savings plans lists must be non-nil: coverage=%v savings_plans=%v",
-			savings.Coverage, savings.SavingsPlans)
+	if savings.Coverage == nil || savings.UtilizationDetails == nil || savings.SavingsPlans == nil {
+		t.Errorf("savings plans lists must be non-nil: coverage=%v utilization_details=%v savings_plans=%v",
+			savings.Coverage, savings.UtilizationDetails, savings.SavingsPlans)
 	}
 }
 
@@ -701,6 +1020,15 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 		}
 	})
 
+	t.Run("reservation utilization detail", func(t *testing.T) {
+		wantErr := errors.New("utilization detail failed")
+		client := &fakeReservationAPI{utilizationDetailErr: wantErr}
+		_, err := getReservationSummary(context.Background(), client, query, emptyReservedInstances)
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
+		}
+	})
+
 	t.Run("savings plans coverage", func(t *testing.T) {
 		wantErr := errors.New("savings coverage failed")
 		client := &fakeReservationAPI{savingsCoverageErr: wantErr}
@@ -713,6 +1041,15 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 	t.Run("savings plans utilization", func(t *testing.T) {
 		wantErr := errors.New("savings utilization failed")
 		client := &fakeReservationAPI{savingsUtilizationErr: wantErr}
+		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
+		}
+	})
+
+	t.Run("savings plans utilization details", func(t *testing.T) {
+		wantErr := errors.New("savings utilization details failed")
+		client := &fakeReservationAPI{savingsUtilizationDetailsErr: wantErr}
 		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
@@ -746,7 +1083,7 @@ func assertServiceFilter(t *testing.T, got *cetypes.Expression, service string) 
 	}
 }
 
-func assertServiceGroupBy(t *testing.T, got []cetypes.GroupDefinition) {
+func assertDimensionGroupBy(t *testing.T, got []cetypes.GroupDefinition, key string) {
 	t.Helper()
 	if len(got) != 1 {
 		t.Fatalf("GroupBy length = %d, want 1", len(got))
@@ -754,7 +1091,7 @@ func assertServiceGroupBy(t *testing.T, got []cetypes.GroupDefinition) {
 	if got[0].Type != cetypes.GroupDefinitionTypeDimension {
 		t.Errorf("GroupBy type = %q, want %q", got[0].Type, cetypes.GroupDefinitionTypeDimension)
 	}
-	if key := ptrStr(got[0].Key); key != "SERVICE" {
-		t.Errorf("GroupBy key = %q, want SERVICE", key)
+	if gotKey := ptrStr(got[0].Key); gotKey != key {
+		t.Errorf("GroupBy key = %q, want %q", gotKey, key)
 	}
 }

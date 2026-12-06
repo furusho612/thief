@@ -6,6 +6,7 @@ export interface ReservationSummaryRow {
   service: string;
   coverage: ReservationCoverageRow[];
   utilization: ReservationUtilizationRow[];
+  utilizationDetails: ReservationUtilizationDetailRow[];
   reservedInstances: ReservedInstanceRow[];
 }
 
@@ -25,6 +26,20 @@ export interface ReservationUtilizationRow {
   totalActualHours: number;
   unusedHours: number;
   netRISavings: number;
+}
+
+export interface ReservationUtilizationDetailRow {
+  subscriptionId: string;
+  instanceType: string;
+  count: number;
+  scope: string;
+  platform: string;
+  startTime: string;
+  endTime: string;
+  utilizationPercentage: number;
+  purchasedHours: number;
+  totalActualHours: number;
+  unusedHours: number;
 }
 
 export interface ReservedInstanceRow {
@@ -49,6 +64,7 @@ export interface SavingsPlansSummaryRow {
   endTime: string;
   coverage: SavingsPlansCoverageRow[];
   utilization: SavingsPlansUtilizationRow;
+  utilizationDetails: SavingsPlansUtilizationDetailRow[];
   savingsPlans: SavingsPlanRow[];
 }
 
@@ -62,6 +78,15 @@ export interface SavingsPlansCoverageRow {
 }
 
 export interface SavingsPlansUtilizationRow {
+  utilizationPercentage: number;
+  totalCommitment: number;
+  usedCommitment: number;
+  unusedCommitment: number;
+  netSavings: number;
+}
+
+export interface SavingsPlansUtilizationDetailRow {
+  arn: string;
   utilizationPercentage: number;
   totalCommitment: number;
   usedCommitment: number;

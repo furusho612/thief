@@ -38,6 +38,21 @@ const RESERVATION_RAW: ReservationSummaryRaw = {
       net_ri_savings: 30.25,
     },
   ],
+  utilization_details: [
+    {
+      subscription_id: 'sub-1',
+      instance_type: 'm5.large',
+      count: 2,
+      scope: 'Region',
+      platform: 'Linux/UNIX',
+      start_time: '2026-01-01T00:00:00Z',
+      end_time: '2027-01-01T00:00:00Z',
+      utilization_percentage: 75,
+      purchased_hours: 30,
+      total_actual_hours: 22.5,
+      unused_hours: 7.5,
+    },
+  ],
   reserved_instances: [
     {
       id: 'ri-1',
@@ -78,6 +93,16 @@ const SAVINGS_PLANS_RAW: SavingsPlansSummaryRaw = {
     unused_commitment: 23,
     net_savings: 45.75,
   },
+  utilization_details: [
+    {
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+      utilization_percentage: 80,
+      total_commitment: 100,
+      used_commitment: 80,
+      unused_commitment: 20,
+      net_savings: 5.5,
+    },
+  ],
   savings_plans: [
     {
       id: 'sp-1',
@@ -182,6 +207,21 @@ describe('reservationSummaryFromRaw', () => {
           netRISavings: 30.25,
         },
       ],
+      utilizationDetails: [
+        {
+          subscriptionId: 'sub-1',
+          instanceType: 'm5.large',
+          count: 2,
+          scope: 'Region',
+          platform: 'Linux/UNIX',
+          startTime: '2026-01-01T00:00:00Z',
+          endTime: '2027-01-01T00:00:00Z',
+          utilizationPercentage: 75,
+          purchasedHours: 30,
+          totalActualHours: 22.5,
+          unusedHours: 7.5,
+        },
+      ],
       reservedInstances: [
         {
           id: 'ri-1',
@@ -210,10 +250,12 @@ describe('reservationSummaryFromRaw', () => {
       service: 'rds',
       coverage: [],
       utilization: [],
+      utilization_details: [],
       reserved_instances: [],
     });
     expect(row.coverage).toEqual([]);
     expect(row.utilization).toEqual([]);
+    expect(row.utilizationDetails).toEqual([]);
     expect(row.reservedInstances).toEqual([]);
   });
 });
@@ -236,6 +278,16 @@ describe('savingsPlansSummaryFromRaw', () => {
         spendCoveredBySavingsPlans: 100,
         onDemandCost: 20,
         totalCost: 120,
+      },
+    ]);
+    expect(row.utilizationDetails).toEqual([
+      {
+        arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+        utilizationPercentage: 80,
+        totalCommitment: 100,
+        usedCommitment: 80,
+        unusedCommitment: 20,
+        netSavings: 5.5,
       },
     ]);
     expect(row.savingsPlans).toEqual([

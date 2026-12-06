@@ -69,12 +69,13 @@ func reservationServiceFilter(service string) cetypes.Expression {
 
 // ReservationSummary は 1 サービス分の RI のカバレッジ、使用率、購入済み一覧を保持する。
 type ReservationSummary struct {
-	StartTime         string                           `json:"start_time"`
-	EndTime           string                           `json:"end_time"`
-	Service           string                           `json:"service"`
-	Coverage          []ReservationCoverageResource    `json:"coverage"`
-	Utilization       []ReservationUtilizationResource `json:"utilization"`
-	ReservedInstances []ReservedInstanceResource       `json:"reserved_instances"`
+	StartTime          string                                 `json:"start_time"`
+	EndTime            string                                 `json:"end_time"`
+	Service            string                                 `json:"service"`
+	Coverage           []ReservationCoverageResource          `json:"coverage"`
+	Utilization        []ReservationUtilizationResource       `json:"utilization"`
+	UtilizationDetails []ReservationUtilizationDetailResource `json:"utilization_details"`
+	ReservedInstances  []ReservedInstanceResource             `json:"reserved_instances"`
 }
 
 // ReservationCoverageResource は期間ごとの RI のカバレッジを保持する。
@@ -97,6 +98,21 @@ type ReservationUtilizationResource struct {
 	NetRISavings          float64 `json:"net_ri_savings"`
 }
 
+// ReservationUtilizationDetailResource は Subscription ID 単位の RI の使用率を保持する。
+type ReservationUtilizationDetailResource struct {
+	SubscriptionID        string  `json:"subscription_id"`
+	InstanceType          string  `json:"instance_type"`
+	Count                 int32   `json:"count"`
+	Scope                 string  `json:"scope"`
+	Platform              string  `json:"platform"`
+	StartTime             string  `json:"start_time"`
+	EndTime               string  `json:"end_time"`
+	UtilizationPercentage float64 `json:"utilization_percentage"`
+	PurchasedHours        float64 `json:"purchased_hours"`
+	TotalActualHours      float64 `json:"total_actual_hours"`
+	UnusedHours           float64 `json:"unused_hours"`
+}
+
 // ReservedInstanceResource は購入済みのリザーブドインスタンスを保持する。
 type ReservedInstanceResource struct {
 	ID              string  `json:"id"`
@@ -117,11 +133,12 @@ type ReservedInstanceResource struct {
 
 // SavingsPlansSummary は Savings Plans のカバレッジ、使用率、購入済み一覧を保持する。
 type SavingsPlansSummary struct {
-	StartTime    string                          `json:"start_time"`
-	EndTime      string                          `json:"end_time"`
-	Coverage     []SavingsPlansCoverageResource  `json:"coverage"`
-	Utilization  SavingsPlansUtilizationResource `json:"utilization"`
-	SavingsPlans []SavingsPlanResource           `json:"savings_plans"`
+	StartTime          string                                  `json:"start_time"`
+	EndTime            string                                  `json:"end_time"`
+	Coverage           []SavingsPlansCoverageResource          `json:"coverage"`
+	Utilization        SavingsPlansUtilizationResource         `json:"utilization"`
+	UtilizationDetails []SavingsPlansUtilizationDetailResource `json:"utilization_details"`
+	SavingsPlans       []SavingsPlanResource                   `json:"savings_plans"`
 }
 
 // SavingsPlansCoverageResource はサービス別の Savings Plans のカバレッジを保持する。
@@ -136,6 +153,16 @@ type SavingsPlansCoverageResource struct {
 
 // SavingsPlansUtilizationResource は Savings Plans の全体の使用率を保持する。
 type SavingsPlansUtilizationResource struct {
+	UtilizationPercentage float64 `json:"utilization_percentage"`
+	TotalCommitment       float64 `json:"total_commitment"`
+	UsedCommitment        float64 `json:"used_commitment"`
+	UnusedCommitment      float64 `json:"unused_commitment"`
+	NetSavings            float64 `json:"net_savings"`
+}
+
+// SavingsPlansUtilizationDetailResource は ARN 単位の Savings Plans の使用率を保持する。
+type SavingsPlansUtilizationDetailResource struct {
+	ARN                   string  `json:"arn"`
 	UtilizationPercentage float64 `json:"utilization_percentage"`
 	TotalCommitment       float64 `json:"total_commitment"`
 	UsedCommitment        float64 `json:"used_commitment"`
@@ -169,6 +196,7 @@ type reservationAPI interface {
 	GetReservationUtilization(ctx context.Context, params *costexplorer.GetReservationUtilizationInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetReservationUtilizationOutput, error)
 	GetSavingsPlansCoverage(ctx context.Context, params *costexplorer.GetSavingsPlansCoverageInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansCoverageOutput, error)
 	GetSavingsPlansUtilization(ctx context.Context, params *costexplorer.GetSavingsPlansUtilizationInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansUtilizationOutput, error)
+	GetSavingsPlansUtilizationDetails(ctx context.Context, params *costexplorer.GetSavingsPlansUtilizationDetailsInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansUtilizationDetailsOutput, error)
 }
 
 // ReservationQuery は RI のカバレッジと使用率の取得条件をまとめる。
@@ -200,9 +228,10 @@ func GetReservationSummary(ctx context.Context, q ReservationQuery) (Reservation
 }
 
 // getReservationSummary は Cost Explorer クライアントと購入済み一覧の取得関数を受け取り、
-// RI のカバレッジ、使用率、購入済み一覧を取得してリソースへ変換する。3 つの取得は互いに
-// 独立しているため errgroup で並列に実行する。いずれかが失敗したら部分的な結果を返さず
-// エラーにする。クライアントの生成と分離しているのは、送る入力を単体テストで固定するためである。
+// RI のカバレッジ、使用率、Subscription ID 単位の使用率、購入済み一覧を取得してリソースへ
+// 変換する。4 つの取得は互いに独立しているため errgroup で並列に実行する。いずれかが失敗
+// したら部分的な結果を返さずエラーにする。クライアントの生成と分離しているのは、送る入力
+// を単体テストで固定するためである。
 func getReservationSummary(ctx context.Context, client reservationAPI, q ReservationQuery, list func(context.Context, ReservationService) ([]ReservedInstanceResource, error)) (ReservationSummary, error) {
 	start, end := reservationDateRange(q.Start, q.End)
 	period := &cetypes.DateInterval{Start: aws.String(start), End: aws.String(end)}
@@ -210,9 +239,10 @@ func getReservationSummary(ctx context.Context, client reservationAPI, q Reserva
 	gran := costGranularity(q.Granularity)
 
 	var (
-		coverageOut    *costexplorer.GetReservationCoverageOutput
-		utilizationOut *costexplorer.GetReservationUtilizationOutput
-		reserved       []ReservedInstanceResource
+		coverageOut          *costexplorer.GetReservationCoverageOutput
+		utilizationOut       *costexplorer.GetReservationUtilizationOutput
+		utilizationDetailOut *costexplorer.GetReservationUtilizationOutput
+		reserved             []ReservedInstanceResource
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -242,6 +272,18 @@ func getReservationSummary(ctx context.Context, client reservationAPI, q Reserva
 		return nil
 	})
 	g.Go(func() error {
+		out, err := client.GetReservationUtilization(gctx, &costexplorer.GetReservationUtilizationInput{
+			TimePeriod: period,
+			Filter:     &filter,
+			GroupBy:    costGroupByDefinition("SUBSCRIPTION_ID"),
+		})
+		if err != nil {
+			return fmt.Errorf("get reservation utilization details: %w", err)
+		}
+		utilizationDetailOut = out
+		return nil
+	})
+	g.Go(func() error {
 		items, err := list(gctx, q.Service)
 		if err != nil {
 			return fmt.Errorf("list reserved instances: %w", err)
@@ -257,12 +299,13 @@ func getReservationSummary(ctx context.Context, client reservationAPI, q Reserva
 	}
 
 	return ReservationSummary{
-		StartTime:         start,
-		EndTime:           end,
-		Service:           string(q.Service),
-		Coverage:          reservationCoverageResources(coverageOut),
-		Utilization:       reservationUtilizationResources(utilizationOut),
-		ReservedInstances: reserved,
+		StartTime:          start,
+		EndTime:            end,
+		Service:            string(q.Service),
+		Coverage:           reservationCoverageResources(coverageOut),
+		Utilization:        reservationUtilizationResources(utilizationOut),
+		UtilizationDetails: reservationUtilizationDetailResources(utilizationDetailOut),
+		ReservedInstances:  reserved,
 	}, nil
 }
 
@@ -280,9 +323,9 @@ func GetSavingsPlansSummary(ctx context.Context, profile, start, end string) (Sa
 }
 
 // getSavingsPlansSummary は Cost Explorer クライアントと購入済み一覧の取得関数を受け取り、
-// Savings Plans のサービス別カバレッジ、全体の使用率、購入済み一覧を取得してリソースへ変換する。
-// 3 つの取得は互いに独立しているため errgroup で並列に実行し、いずれかが失敗したら部分的な
-// 結果を返さずエラーにする。
+// Savings Plans のサービス別カバレッジ、全体の使用率、ARN 単位の使用率、購入済み一覧を取得して
+// リソースへ変換する。4 つの取得は互いに独立しているため errgroup で並列に実行し、いずれかが
+// 失敗したら部分的な結果を返さずエラーにする。
 // GetSavingsPlansCoverage は GroupBy を指定すると Granularity を指定できないため、
 // カバレッジの取得では Granularity を空のままにする。
 func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, end string, list func(context.Context) ([]SavingsPlanResource, error)) (SavingsPlansSummary, error) {
@@ -290,9 +333,10 @@ func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, e
 	period := &cetypes.DateInterval{Start: aws.String(start), End: aws.String(end)}
 
 	var (
-		coverages      []cetypes.SavingsPlansCoverage
-		utilizationOut *costexplorer.GetSavingsPlansUtilizationOutput
-		savingsPlans   []SavingsPlanResource
+		coverages          []cetypes.SavingsPlansCoverage
+		utilizationOut     *costexplorer.GetSavingsPlansUtilizationOutput
+		utilizationDetails []cetypes.SavingsPlansUtilizationDetail
+		savingsPlans       []SavingsPlanResource
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -316,6 +360,14 @@ func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, e
 		return nil
 	})
 	g.Go(func() error {
+		items, err := getSavingsPlansUtilizationDetails(gctx, client, period)
+		if err != nil {
+			return err
+		}
+		utilizationDetails = items
+		return nil
+	})
+	g.Go(func() error {
 		items, err := list(gctx)
 		if err != nil {
 			return fmt.Errorf("list savings plans: %w", err)
@@ -330,12 +382,16 @@ func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, e
 		savingsPlans = []SavingsPlanResource{}
 	}
 
+	detailsOut := &costexplorer.GetSavingsPlansUtilizationDetailsOutput{
+		SavingsPlansUtilizationDetails: utilizationDetails,
+	}
 	return SavingsPlansSummary{
-		StartTime:    start,
-		EndTime:      end,
-		Coverage:     savingsPlansCoverageResources(coverages),
-		Utilization:  savingsPlansUtilizationResource(utilizationOut),
-		SavingsPlans: savingsPlans,
+		StartTime:          start,
+		EndTime:            end,
+		Coverage:           savingsPlansCoverageResources(coverages),
+		Utilization:        savingsPlansUtilizationResource(utilizationOut),
+		UtilizationDetails: savingsPlansUtilizationDetailResources(detailsOut),
+		SavingsPlans:       savingsPlans,
 	}, nil
 }
 
@@ -362,6 +418,35 @@ func getSavingsPlansCoverages(ctx context.Context, client reservationAPI, period
 		token = out.NextToken
 	}
 	return coverages, nil
+}
+
+// getSavingsPlansUtilizationDetails は Savings Plans の ARN ごとの使用率の詳細を NextToken が
+// 空になるまで取得して連結する。GetSavingsPlansUtilizationDetails の MaxResults の既定は 20 の
+// ため、ページを辿らないと 21 件目以降が欠落する。NextToken は nil と空文字のどちらでも停止する。
+// 出力の Total はページ単位のため使わない。
+func getSavingsPlansUtilizationDetails(ctx context.Context, client reservationAPI, period *cetypes.DateInterval) ([]cetypes.SavingsPlansUtilizationDetail, error) {
+	var details []cetypes.SavingsPlansUtilizationDetail
+	var token *string
+	for {
+		out, err := client.GetSavingsPlansUtilizationDetails(ctx, &costexplorer.GetSavingsPlansUtilizationDetailsInput{
+			TimePeriod: period,
+			DataType: []cetypes.SavingsPlansDataType{
+				cetypes.SavingsPlansDataTypeAttributes,
+				cetypes.SavingsPlansDataTypeUtilization,
+				cetypes.SavingsPlansDataTypeSavings,
+			},
+			NextToken: token,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("get savings plans utilization details: %w", err)
+		}
+		details = append(details, out.SavingsPlansUtilizationDetails...)
+		if out.NextToken == nil || *out.NextToken == "" {
+			break
+		}
+		token = out.NextToken
+	}
+	return details, nil
 }
 
 // reservationDateRange は RI と Savings Plans の取得期間を決める。開始日と終了日を両方
@@ -428,6 +513,41 @@ func reservationUtilizationResources(out *costexplorer.GetReservationUtilization
 	return resources
 }
 
+// reservationUtilizationDetailResources は GetReservationUtilization を SUBSCRIPTION_ID で
+// グループ化した出力を、Subscription ID 単位のリソースのスライスへ変換する。グループ化を指定
+// すると粒度を指定できないため、各要素は対象期間の合計になる。出力が空でも nil ではなく空の
+// スライスを返す。
+func reservationUtilizationDetailResources(out *costexplorer.GetReservationUtilizationOutput) []ReservationUtilizationDetailResource {
+	resources := make([]ReservationUtilizationDetailResource, 0, len(out.UtilizationsByTime))
+	for _, utilization := range out.UtilizationsByTime {
+		for _, group := range utilization.Groups {
+			resources = append(resources, reservationUtilizationDetailResource(group))
+		}
+	}
+	return resources
+}
+
+// reservationUtilizationDetailResource は 1 つのグループを Subscription ID 単位のリソースへ
+// 変換する。Value が Subscription ID、Attributes が予約の属性、Utilization が使用率と時間。
+func reservationUtilizationDetailResource(group cetypes.ReservationUtilizationGroup) ReservationUtilizationDetailResource {
+	resource := ReservationUtilizationDetailResource{
+		SubscriptionID: ptrStr(group.Value),
+		InstanceType:   attributeValue(group.Attributes, "InstanceType"),
+		Count:          attributeCount(group.Attributes, "NumberOfInstances"),
+		Scope:          attributeValue(group.Attributes, "Scope"),
+		Platform:       attributeValue(group.Attributes, "Platform"),
+		StartTime:      attributeValue(group.Attributes, "StartDateTime"),
+		EndTime:        attributeValue(group.Attributes, "EndDateTime"),
+	}
+	if util := group.Utilization; util != nil {
+		resource.UtilizationPercentage = costPercent(util.UtilizationPercentage)
+		resource.PurchasedHours = costAmount(util.PurchasedHours)
+		resource.TotalActualHours = costAmount(util.TotalActualHours)
+		resource.UnusedHours = costAmount(util.UnusedHours)
+	}
+	return resource
+}
+
 // savingsPlansCoverageResources は GetSavingsPlansCoverage の全ページを連結したカバレッジを
 // リソースのスライスへ変換する。GroupBy を SERVICE の 1 つだけにしているため、Attributes には
 // サービス名が 1 つだけ入る。出力が空でも nil ではなく空のスライスを返す。
@@ -466,6 +586,52 @@ func savingsPlansUtilizationResource(out *costexplorer.GetSavingsPlansUtilizatio
 		resource.NetSavings = costAmount(savings.NetSavings)
 	}
 	return resource
+}
+
+// savingsPlansUtilizationDetailResources は GetSavingsPlansUtilizationDetails の全ページを
+// 連結した詳細を、ARN 単位のリソースのスライスへ変換する。出力が空でも nil ではなく空の
+// スライスを返す。Total はページ単位のため使わず、各詳細の値をそのまま写す。
+func savingsPlansUtilizationDetailResources(out *costexplorer.GetSavingsPlansUtilizationDetailsOutput) []SavingsPlansUtilizationDetailResource {
+	resources := make([]SavingsPlansUtilizationDetailResource, 0, len(out.SavingsPlansUtilizationDetails))
+	for _, detail := range out.SavingsPlansUtilizationDetails {
+		resources = append(resources, savingsPlansUtilizationDetailResource(detail))
+	}
+	return resources
+}
+
+// savingsPlansUtilizationDetailResource は 1 件の詳細を ARN 単位のリソースへ変換する。
+func savingsPlansUtilizationDetailResource(detail cetypes.SavingsPlansUtilizationDetail) SavingsPlansUtilizationDetailResource {
+	resource := SavingsPlansUtilizationDetailResource{ARN: ptrStr(detail.SavingsPlanArn)}
+	if util := detail.Utilization; util != nil {
+		resource.UtilizationPercentage = costPercent(util.UtilizationPercentage)
+		resource.TotalCommitment = costAmount(util.TotalCommitment)
+		resource.UsedCommitment = costAmount(util.UsedCommitment)
+		resource.UnusedCommitment = costAmount(util.UnusedCommitment)
+	}
+	if savings := detail.Savings; savings != nil {
+		resource.NetSavings = costAmount(savings.NetSavings)
+	}
+	return resource
+}
+
+// attributeValue は Attributes からキーに対応する値を取り出す。キーの大文字小文字は API の
+// 版で変わりうるため、区別せずに比較する。見つからないときは空文字を返す。
+func attributeValue(attributes map[string]string, key string) string {
+	for k, v := range attributes {
+		if strings.EqualFold(k, key) {
+			return v
+		}
+	}
+	return ""
+}
+
+// attributeCount は Attributes の台数を int32 に変換する。解析できないときは 0 を返す。
+func attributeCount(attributes map[string]string, key string) int32 {
+	n, err := strconv.Atoi(attributeValue(attributes, key))
+	if err != nil {
+		return 0
+	}
+	return int32(n)
 }
 
 // savingsPlansCoverageService は GroupBy の Attributes からサービス名を取り出す。

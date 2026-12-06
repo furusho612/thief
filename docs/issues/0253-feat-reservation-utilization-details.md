@@ -109,6 +109,7 @@ func savingsPlansUtilizationDetailResources(out *costexplorer.GetSavingsPlansUti
 ```
 
 `reservationUtilizationDetailResources` は `UtilizationsByTime[].Groups[]` を 1 行ずつにし、`Value` を Subscription ID、`Attributes` からインスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時を、`Utilization` から使用率と時間を写す。
+`Attributes` のキーは、AWS の `GetReservationUtilization` の応答に合わせて `InstanceType`、`NumberOfInstances`、`Scope`、`Platform`、`StartDateTime`、`EndDateTime` を使う。
 属性の取得は次のヘルパーを使う。
 
 ```go

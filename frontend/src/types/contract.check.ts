@@ -35,10 +35,12 @@ import type {
   ReservationSummaryRaw,
   ReservationCoverageResourceRaw,
   ReservationUtilizationResourceRaw,
+  ReservationUtilizationDetailResourceRaw,
   ReservedInstanceResourceRaw,
   SavingsPlansSummaryRaw,
   SavingsPlansCoverageResourceRaw,
   SavingsPlansUtilizationResourceRaw,
+  SavingsPlansUtilizationDetailResourceRaw,
   SavingsPlanResourceRaw,
   ReservationRecommendationSummaryRaw,
   ReservationRecommendationResourceRaw,
@@ -130,10 +132,12 @@ import forecast from './__contract__/ForecastResource.json';
 import reservationSummary from './__contract__/ReservationSummary.json';
 import reservationCoverageResource from './__contract__/ReservationCoverageResource.json';
 import reservationUtilizationResource from './__contract__/ReservationUtilizationResource.json';
+import reservationUtilizationDetailResource from './__contract__/ReservationUtilizationDetailResource.json';
 import reservedInstanceResource from './__contract__/ReservedInstanceResource.json';
 import savingsPlansSummary from './__contract__/SavingsPlansSummary.json';
 import savingsPlansCoverageResource from './__contract__/SavingsPlansCoverageResource.json';
 import savingsPlansUtilizationResource from './__contract__/SavingsPlansUtilizationResource.json';
+import savingsPlansUtilizationDetailResource from './__contract__/SavingsPlansUtilizationDetailResource.json';
 import savingsPlanResource from './__contract__/SavingsPlanResource.json';
 import reservationRecommendationSummary from './__contract__/ReservationRecommendationSummary.json';
 import reservationRecommendationResource from './__contract__/ReservationRecommendationResource.json';
@@ -243,7 +247,7 @@ type Expect<T extends true> = T;
 type PriceRateRawWidened = Omit<PriceRateRaw, 'model'> & { model: string };
 type PriceTableRawWidened = Omit<PriceTableRaw, 'rates'> & { rates: PriceRateRawWidened[] };
 
-// 契約対象 81 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
+// 契約対象 83 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
 export type ContractChecks = [
   Expect<Contract<typeof apigw, APIGWRaw>>,
   Expect<Contract<typeof athenaCatalog, AthenaCatalogRaw>>,
@@ -270,10 +274,16 @@ export type ContractChecks = [
   Expect<Contract<typeof reservationSummary, ReservationSummaryRaw>>,
   Expect<Contract<typeof reservationCoverageResource, ReservationCoverageResourceRaw>>,
   Expect<Contract<typeof reservationUtilizationResource, ReservationUtilizationResourceRaw>>,
+  Expect<
+    Contract<typeof reservationUtilizationDetailResource, ReservationUtilizationDetailResourceRaw>
+  >,
   Expect<Contract<typeof reservedInstanceResource, ReservedInstanceResourceRaw>>,
   Expect<Contract<typeof savingsPlansSummary, SavingsPlansSummaryRaw>>,
   Expect<Contract<typeof savingsPlansCoverageResource, SavingsPlansCoverageResourceRaw>>,
   Expect<Contract<typeof savingsPlansUtilizationResource, SavingsPlansUtilizationResourceRaw>>,
+  Expect<
+    Contract<typeof savingsPlansUtilizationDetailResource, SavingsPlansUtilizationDetailResourceRaw>
+  >,
   Expect<Contract<typeof savingsPlanResource, SavingsPlanResourceRaw>>,
   Expect<Contract<typeof reservationRecommendationSummary, ReservationRecommendationSummaryRaw>>,
   Expect<Contract<typeof reservationRecommendationResource, ReservationRecommendationResourceRaw>>,

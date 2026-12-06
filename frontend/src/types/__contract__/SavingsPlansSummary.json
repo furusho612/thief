@@ -18,23 +18,33 @@
     "unused_commitment": 12.5,
     "net_savings": 13.5
   },
+  "utilization_details": [
+    {
+      "arn": "s14",
+      "utilization_percentage": 15.5,
+      "total_commitment": 16.5,
+      "used_commitment": 17.5,
+      "unused_commitment": 18.5,
+      "net_savings": 19.5
+    }
+  ],
   "savings_plans": [
     {
-      "id": "s14",
-      "arn": "s15",
-      "type": "s16",
-      "state": "s17",
-      "commitment": 18.5,
-      "currency": "s19",
-      "payment_option": "s20",
-      "term_seconds": 21,
-      "start_time": "s22",
-      "end_time": "s23",
-      "region": "s24",
-      "ec2_instance_family": "s25",
-      "upfront_payment": 26.5,
-      "recurring_payment": 27.5,
-      "description": "s28"
+      "id": "s20",
+      "arn": "s21",
+      "type": "s22",
+      "state": "s23",
+      "commitment": 24.5,
+      "currency": "s25",
+      "payment_option": "s26",
+      "term_seconds": 27,
+      "start_time": "s28",
+      "end_time": "s29",
+      "region": "s30",
+      "ec2_instance_family": "s31",
+      "upfront_payment": 32.5,
+      "recurring_payment": 33.5,
+      "description": "s34"
     }
   ]
 }

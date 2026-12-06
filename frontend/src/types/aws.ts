@@ -1024,6 +1024,7 @@ export interface ReservationSummaryRaw {
   service: string;
   coverage: ReservationCoverageResourceRaw[];
   utilization: ReservationUtilizationResourceRaw[];
+  utilization_details: ReservationUtilizationDetailResourceRaw[];
   reserved_instances: ReservedInstanceResourceRaw[];
 }
 
@@ -1043,6 +1044,20 @@ export interface ReservationUtilizationResourceRaw {
   total_actual_hours: number;
   unused_hours: number;
   net_ri_savings: number;
+}
+
+export interface ReservationUtilizationDetailResourceRaw {
+  subscription_id: string;
+  instance_type: string;
+  count: number;
+  scope: string;
+  platform: string;
+  start_time: string;
+  end_time: string;
+  utilization_percentage: number;
+  purchased_hours: number;
+  total_actual_hours: number;
+  unused_hours: number;
 }
 
 export interface ReservedInstanceResourceRaw {
@@ -1067,6 +1082,7 @@ export interface SavingsPlansSummaryRaw {
   end_time: string;
   coverage: SavingsPlansCoverageResourceRaw[];
   utilization: SavingsPlansUtilizationResourceRaw;
+  utilization_details: SavingsPlansUtilizationDetailResourceRaw[];
   savings_plans: SavingsPlanResourceRaw[];
 }
 
@@ -1080,6 +1096,15 @@ export interface SavingsPlansCoverageResourceRaw {
 }
 
 export interface SavingsPlansUtilizationResourceRaw {
+  utilization_percentage: number;
+  total_commitment: number;
+  used_commitment: number;
+  unused_commitment: number;
+  net_savings: number;
+}
+
+export interface SavingsPlansUtilizationDetailResourceRaw {
+  arn: string;
   utilization_percentage: number;
   total_commitment: number;
   used_commitment: number;

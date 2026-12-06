@@ -22,22 +22,37 @@
       "net_ri_savings": 15.5
     }
   ],
-  "reserved_instances": [
+  "utilization_details": [
     {
-      "id": "s16",
+      "subscription_id": "s16",
       "instance_type": "s17",
       "count": 18,
-      "state": "s19",
-      "offering_type": "s20",
-      "scope": "s21",
-      "platform": "s22",
+      "scope": "s19",
+      "platform": "s20",
+      "start_time": "s21",
+      "end_time": "s22",
+      "utilization_percentage": 23.5,
+      "purchased_hours": 24.5,
+      "total_actual_hours": 25.5,
+      "unused_hours": 26.5
+    }
+  ],
+  "reserved_instances": [
+    {
+      "id": "s27",
+      "instance_type": "s28",
+      "count": 29,
+      "state": "s30",
+      "offering_type": "s31",
+      "scope": "s32",
+      "platform": "s33",
       "multi_az": true,
-      "start_time": "s23",
-      "end_time": "s24",
-      "duration_seconds": 25,
-      "fixed_price": 26.5,
-      "usage_price": 27.5,
-      "currency": "s28"
+      "start_time": "s34",
+      "end_time": "s35",
+      "duration_seconds": 36,
+      "fixed_price": 37.5,
+      "usage_price": 38.5,
+      "currency": "s39"
     }
   ]
 }

@@ -5,6 +5,7 @@ import type {
   ReservationRecommendationResourceRaw,
   ReservationRecommendationSummaryRaw,
   ReservationSummaryRaw,
+  ReservationUtilizationDetailResourceRaw,
   ReservationUtilizationResourceRaw,
   ReservedInstanceResourceRaw,
   SavingsPlanResourceRaw,
@@ -13,6 +14,7 @@ import type {
   SavingsPlansRecommendationResourceRaw,
   SavingsPlansRecommendationSummaryRaw,
   SavingsPlansSummaryRaw,
+  SavingsPlansUtilizationDetailResourceRaw,
   SavingsPlansUtilizationResourceRaw,
 } from '../types/aws';
 import type {
@@ -20,6 +22,7 @@ import type {
   ReservationRecommendationRow,
   ReservationRecommendationSummaryRow,
   ReservationSummaryRow,
+  ReservationUtilizationDetailRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
   SavingsPlanRow,
@@ -28,6 +31,7 @@ import type {
   SavingsPlansRecommendationRow,
   SavingsPlansRecommendationSummaryRow,
   SavingsPlansSummaryRow,
+  SavingsPlansUtilizationDetailRow,
   SavingsPlansUtilizationRow,
 } from '../types/reservation';
 
@@ -50,6 +54,24 @@ function utilizationRowFromRaw(raw: ReservationUtilizationResourceRaw): Reservat
     totalActualHours: raw.total_actual_hours,
     unusedHours: raw.unused_hours,
     netRISavings: raw.net_ri_savings,
+  };
+}
+
+function utilizationDetailRowFromRaw(
+  raw: ReservationUtilizationDetailResourceRaw,
+): ReservationUtilizationDetailRow {
+  return {
+    subscriptionId: raw.subscription_id,
+    instanceType: raw.instance_type,
+    count: raw.count,
+    scope: raw.scope,
+    platform: raw.platform,
+    startTime: raw.start_time,
+    endTime: raw.end_time,
+    utilizationPercentage: raw.utilization_percentage,
+    purchasedHours: raw.purchased_hours,
+    totalActualHours: raw.total_actual_hours,
+    unusedHours: raw.unused_hours,
   };
 }
 
@@ -80,6 +102,7 @@ export function reservationSummaryFromRaw(raw: ReservationSummaryRaw): Reservati
     service: raw.service,
     coverage: raw.coverage.map(coverageRowFromRaw),
     utilization: raw.utilization.map(utilizationRowFromRaw),
+    utilizationDetails: raw.utilization_details.map(utilizationDetailRowFromRaw),
     reservedInstances: raw.reserved_instances.map(reservedInstanceRowFromRaw),
   };
 }
@@ -101,6 +124,19 @@ function savingsPlansUtilizationRowFromRaw(
   raw: SavingsPlansUtilizationResourceRaw,
 ): SavingsPlansUtilizationRow {
   return {
+    utilizationPercentage: raw.utilization_percentage,
+    totalCommitment: raw.total_commitment,
+    usedCommitment: raw.used_commitment,
+    unusedCommitment: raw.unused_commitment,
+    netSavings: raw.net_savings,
+  };
+}
+
+function savingsPlansUtilizationDetailRowFromRaw(
+  raw: SavingsPlansUtilizationDetailResourceRaw,
+): SavingsPlansUtilizationDetailRow {
+  return {
+    arn: raw.arn,
     utilizationPercentage: raw.utilization_percentage,
     totalCommitment: raw.total_commitment,
     usedCommitment: raw.used_commitment,
@@ -136,6 +172,7 @@ export function savingsPlansSummaryFromRaw(raw: SavingsPlansSummaryRaw): Savings
     endTime: raw.end_time,
     coverage: raw.coverage.map(savingsPlansCoverageRowFromRaw),
     utilization: savingsPlansUtilizationRowFromRaw(raw.utilization),
+    utilizationDetails: raw.utilization_details.map(savingsPlansUtilizationDetailRowFromRaw),
     savingsPlans: raw.savings_plans.map(savingsPlanRowFromRaw),
   };
 }
