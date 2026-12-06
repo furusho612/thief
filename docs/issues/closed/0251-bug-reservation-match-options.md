@@ -1,6 +1,7 @@
 # RI のカバレッジと使用率の取得が MatchOptions で 400 になるのを修正する
 
 - Created: 2026-12-07
+- Completed: 2026-12-07
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-match-options-fix
 
@@ -36,10 +37,10 @@ RI のカバレッジと使用率の取得用に、`MatchOptions` を設定し�
 
 ## 完了条件
 
-- [ ] EC2、RDS、ElastiCache、OpenSearch のカバレッジと使用率の取得で、`Filter.Dimensions.MatchOptions` を送らない。
-- [ ] `assertServiceFilter` が `MatchOptions` の空を固定する。
-- [ ] 4 サービスの入力のテストが通る。
-- [ ] `mise run check` が成功する。
+- [x] EC2、RDS、ElastiCache、OpenSearch のカバレッジと使用率の取得で、`Filter.Dimensions.MatchOptions` を送らない。
+- [x] `assertServiceFilter` が `MatchOptions` の空を固定する。
+- [x] 4 サービスの入力のテストが通る。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
