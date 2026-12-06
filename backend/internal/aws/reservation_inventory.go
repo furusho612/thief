@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
@@ -17,8 +18,8 @@ import (
 	sptypes "github.com/aws/aws-sdk-go-v2/service/savingsplans/types"
 )
 
-// listReservedInstances は指定したサービスの購入済み RI を全件取得する。
-// RI はリージョン単位のため、呼び出し元が指定したリージョンのクライアントを使う。
+// listReservedInstances は指定したサービスの購入済み RI のうち、State が active のものを
+// 取得する。RI はリージョン単位のため、呼び出し元が指定したリージョンのクライアントを使う。
 func listReservedInstances(ctx context.Context, profile, region string, service ReservationService) ([]ReservedInstanceResource, error) {
 	switch service {
 	case ReservationServiceEC2:
@@ -77,12 +78,22 @@ func collectPaged[T any](ctx context.Context, hasMore func() bool, next func(con
 	return items, nil
 }
 
-// mapReservedInstances は SDK の RI のスライスをリソースのスライスへ写す。
+// isActiveReservationState は予約の状態が active かを返す。AWS は小文字で返すが、
+// 大文字小文字を区別せずに判定する。
+func isActiveReservationState(state string) bool {
+	return strings.EqualFold(state, "active")
+}
+
+// mapReservedInstances は SDK の RI のスライスを、State が active のリソースのスライスへ写す。
 // 入力が空でも nil ではなく空のスライスを返す。
 func mapReservedInstances[T any](items []T, convert func(T) ReservedInstanceResource) []ReservedInstanceResource {
 	resources := make([]ReservedInstanceResource, 0, len(items))
 	for _, item := range items {
-		resources = append(resources, convert(item))
+		resource := convert(item)
+		if !isActiveReservationState(resource.State) {
+			continue
+		}
+		resources = append(resources, resource)
 	}
 	return resources
 }
@@ -181,9 +192,10 @@ func collectOpenSearchReservedInstances(ctx context.Context, paginator openSearc
 	return mapReservedInstances(items, reservedInstanceFromOpenSearch), nil
 }
 
-// listSavingsPlans はアカウント全体の購入済み Savings Plans を全ページ取得する。
-// DescribeSavingsPlans には生成済み paginator が無いため、NextToken を辿って全ページを
-// 取得する。Savings Plans はリージョンに依存しないため、クライアントは us-east-1 固定で作る。
+// listSavingsPlans はアカウント全体の購入済み Savings Plans のうち、State が active のものを
+// 全ページ取得する。DescribeSavingsPlans には生成済み paginator が無いため、NextToken を辿って
+// 全ページを取得する。Savings Plans はリージョンに依存しないため、クライアントは us-east-1
+// 固定で作る。
 func listSavingsPlans(ctx context.Context, profile string) ([]SavingsPlanResource, error) {
 	client, err := newSavingsPlansClient(ctx, profile)
 	if err != nil {
@@ -193,7 +205,8 @@ func listSavingsPlans(ctx context.Context, profile string) ([]SavingsPlanResourc
 }
 
 // collectSavingsPlans は生成済みクライアントで購入済み Savings Plans を NextToken が
-// 空になるまで取得する。NextToken は nil と空文字のどちらでも停止する。
+// 空になるまで取得する。NextToken は nil と空文字のどちらでも停止する。State が active の
+// ものだけを返す。
 func collectSavingsPlans(ctx context.Context, client savingsPlansListerAPI) ([]SavingsPlanResource, error) {
 	resources := make([]SavingsPlanResource, 0)
 	var token *string
@@ -203,7 +216,11 @@ func collectSavingsPlans(ctx context.Context, client savingsPlansListerAPI) ([]S
 			return nil, fmt.Errorf("describe savings plans: %w", err)
 		}
 		for _, sp := range out.SavingsPlans {
-			resources = append(resources, savingsPlanFromSDK(sp))
+			resource := savingsPlanFromSDK(sp)
+			if !isActiveReservationState(resource.State) {
+				continue
+			}
+			resources = append(resources, resource)
 		}
 		if out.NextToken == nil || *out.NextToken == "" {
 			break

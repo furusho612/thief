@@ -373,19 +373,35 @@ func (f *fakeEC2ReservedInstancesAPI) DescribeReservedInstances(_ context.Contex
 }
 
 func TestCollectEC2ReservedInstances(t *testing.T) {
-	t.Run("maps all items", func(t *testing.T) {
+	t.Run("keeps only active items", func(t *testing.T) {
 		client := &fakeEC2ReservedInstancesAPI{output: &ec2.DescribeReservedInstancesOutput{
 			ReservedInstances: []ec2types.ReservedInstances{
-				{ReservedInstancesId: aws.String("ri-1")},
-				{ReservedInstancesId: aws.String("ri-2")},
+				{ReservedInstancesId: aws.String("ri-active"), State: ec2types.ReservedInstanceStateActive},
+				{ReservedInstancesId: aws.String("ri-retired"), State: ec2types.ReservedInstanceStateRetired},
 			},
 		}}
 		got, err := collectEC2ReservedInstances(context.Background(), client)
 		if err != nil {
 			t.Fatalf("collectEC2ReservedInstances: %v", err)
 		}
-		want := []ReservedInstanceResource{{ID: "ri-1"}, {ID: "ri-2"}}
+		want := []ReservedInstanceResource{{ID: "ri-active", State: "active"}}
 		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("returns empty when no item is active", func(t *testing.T) {
+		client := &fakeEC2ReservedInstancesAPI{output: &ec2.DescribeReservedInstancesOutput{
+			ReservedInstances: []ec2types.ReservedInstances{
+				{ReservedInstancesId: aws.String("ri-retired"), State: ec2types.ReservedInstanceStateRetired},
+				{ReservedInstancesId: aws.String("ri-pending"), State: ec2types.ReservedInstanceStatePaymentPending},
+			},
+		}}
+		got, err := collectEC2ReservedInstances(context.Background(), client)
+		if err != nil {
+			t.Fatalf("collectEC2ReservedInstances: %v", err)
+		}
+		if diff := cmp.Diff([]ReservedInstanceResource{}, got); diff != "" {
 			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 	})
@@ -424,19 +440,36 @@ func (f *fakeRDSPaginator) NextPage(_ context.Context, _ ...func(*rds.Options)) 
 func TestCollectRDSReservedInstances(t *testing.T) {
 	t.Run("concatenates two pages", func(t *testing.T) {
 		paginator := &fakeRDSPaginator{pages: []*rds.DescribeReservedDBInstancesOutput{
-			{ReservedDBInstances: []rdstypes.ReservedDBInstance{{ReservedDBInstanceId: aws.String("rds-1")}}},
-			{ReservedDBInstances: []rdstypes.ReservedDBInstance{{ReservedDBInstanceId: aws.String("rds-2")}}},
+			{ReservedDBInstances: []rdstypes.ReservedDBInstance{{ReservedDBInstanceId: aws.String("rds-1"), State: aws.String("active")}}},
+			{ReservedDBInstances: []rdstypes.ReservedDBInstance{{ReservedDBInstanceId: aws.String("rds-2"), State: aws.String("active")}}},
 		}}
 		got, err := collectRDSReservedInstances(context.Background(), paginator)
 		if err != nil {
 			t.Fatalf("collectRDSReservedInstances: %v", err)
 		}
-		want := []ReservedInstanceResource{{ID: "rds-1"}, {ID: "rds-2"}}
+		want := []ReservedInstanceResource{{ID: "rds-1", State: "active"}, {ID: "rds-2", State: "active"}}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 		if paginator.index != 2 {
 			t.Errorf("pages read = %d, want 2", paginator.index)
+		}
+	})
+
+	t.Run("keeps only active items", func(t *testing.T) {
+		paginator := &fakeRDSPaginator{pages: []*rds.DescribeReservedDBInstancesOutput{
+			{ReservedDBInstances: []rdstypes.ReservedDBInstance{
+				{ReservedDBInstanceId: aws.String("rds-active"), State: aws.String("active")},
+				{ReservedDBInstanceId: aws.String("rds-retired"), State: aws.String("retired")},
+			}},
+		}}
+		got, err := collectRDSReservedInstances(context.Background(), paginator)
+		if err != nil {
+			t.Fatalf("collectRDSReservedInstances: %v", err)
+		}
+		want := []ReservedInstanceResource{{ID: "rds-active", State: "active"}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 	})
 
@@ -474,19 +507,36 @@ func (f *fakeElastiCachePaginator) NextPage(_ context.Context, _ ...func(*elasti
 func TestCollectElastiCacheReservedInstances(t *testing.T) {
 	t.Run("concatenates two pages", func(t *testing.T) {
 		paginator := &fakeElastiCachePaginator{pages: []*elasticache.DescribeReservedCacheNodesOutput{
-			{ReservedCacheNodes: []cachetypes.ReservedCacheNode{{ReservedCacheNodeId: aws.String("cache-1")}}},
-			{ReservedCacheNodes: []cachetypes.ReservedCacheNode{{ReservedCacheNodeId: aws.String("cache-2")}}},
+			{ReservedCacheNodes: []cachetypes.ReservedCacheNode{{ReservedCacheNodeId: aws.String("cache-1"), State: aws.String("active")}}},
+			{ReservedCacheNodes: []cachetypes.ReservedCacheNode{{ReservedCacheNodeId: aws.String("cache-2"), State: aws.String("active")}}},
 		}}
 		got, err := collectElastiCacheReservedInstances(context.Background(), paginator)
 		if err != nil {
 			t.Fatalf("collectElastiCacheReservedInstances: %v", err)
 		}
-		want := []ReservedInstanceResource{{ID: "cache-1"}, {ID: "cache-2"}}
+		want := []ReservedInstanceResource{{ID: "cache-1", State: "active"}, {ID: "cache-2", State: "active"}}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 		if paginator.index != 2 {
 			t.Errorf("pages read = %d, want 2", paginator.index)
+		}
+	})
+
+	t.Run("keeps only active items", func(t *testing.T) {
+		paginator := &fakeElastiCachePaginator{pages: []*elasticache.DescribeReservedCacheNodesOutput{
+			{ReservedCacheNodes: []cachetypes.ReservedCacheNode{
+				{ReservedCacheNodeId: aws.String("cache-active"), State: aws.String("active")},
+				{ReservedCacheNodeId: aws.String("cache-retired"), State: aws.String("retired")},
+			}},
+		}}
+		got, err := collectElastiCacheReservedInstances(context.Background(), paginator)
+		if err != nil {
+			t.Fatalf("collectElastiCacheReservedInstances: %v", err)
+		}
+		want := []ReservedInstanceResource{{ID: "cache-active", State: "active"}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 	})
 
@@ -524,19 +574,36 @@ func (f *fakeOpenSearchPaginator) NextPage(_ context.Context, _ ...func(*opensea
 func TestCollectOpenSearchReservedInstances(t *testing.T) {
 	t.Run("concatenates two pages", func(t *testing.T) {
 		paginator := &fakeOpenSearchPaginator{pages: []*opensearch.DescribeReservedInstancesOutput{
-			{ReservedInstances: []ostypes.ReservedInstance{{ReservedInstanceId: aws.String("os-1")}}},
-			{ReservedInstances: []ostypes.ReservedInstance{{ReservedInstanceId: aws.String("os-2")}}},
+			{ReservedInstances: []ostypes.ReservedInstance{{ReservedInstanceId: aws.String("os-1"), State: aws.String("active")}}},
+			{ReservedInstances: []ostypes.ReservedInstance{{ReservedInstanceId: aws.String("os-2"), State: aws.String("active")}}},
 		}}
 		got, err := collectOpenSearchReservedInstances(context.Background(), paginator)
 		if err != nil {
 			t.Fatalf("collectOpenSearchReservedInstances: %v", err)
 		}
-		want := []ReservedInstanceResource{{ID: "os-1"}, {ID: "os-2"}}
+		want := []ReservedInstanceResource{{ID: "os-1", State: "active"}, {ID: "os-2", State: "active"}}
 		if diff := cmp.Diff(want, got); diff != "" {
 			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 		if paginator.index != 2 {
 			t.Errorf("pages read = %d, want 2", paginator.index)
+		}
+	})
+
+	t.Run("keeps only active items", func(t *testing.T) {
+		paginator := &fakeOpenSearchPaginator{pages: []*opensearch.DescribeReservedInstancesOutput{
+			{ReservedInstances: []ostypes.ReservedInstance{
+				{ReservedInstanceId: aws.String("os-active"), State: aws.String("active")},
+				{ReservedInstanceId: aws.String("os-retired"), State: aws.String("retired")},
+			}},
+		}}
+		got, err := collectOpenSearchReservedInstances(context.Background(), paginator)
+		if err != nil {
+			t.Fatalf("collectOpenSearchReservedInstances: %v", err)
+		}
+		want := []ReservedInstanceResource{{ID: "os-active", State: "active"}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
 		}
 	})
 
@@ -570,7 +637,7 @@ func (f *fakeSavingsPlansListerAPI) DescribeSavingsPlans(_ context.Context, _ *s
 }
 
 // TestCollectSavingsPlans は 2 ページを連結し、最終ページの NextToken が nil と空文字の
-// どちらでも停止することを固定する。
+// どちらでも停止することを固定する。あわせて State が active のものだけを返すことを固定する。
 func TestCollectSavingsPlans(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -583,11 +650,11 @@ func TestCollectSavingsPlans(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			client := &fakeSavingsPlansListerAPI{pages: []*savingsplans.DescribeSavingsPlansOutput{
 				{
-					SavingsPlans: []sptypes.SavingsPlan{{SavingsPlanId: aws.String("sp-1")}},
+					SavingsPlans: []sptypes.SavingsPlan{{SavingsPlanId: aws.String("sp-1"), State: sptypes.SavingsPlanStateActive}},
 					NextToken:    aws.String("page-2"),
 				},
 				{
-					SavingsPlans: []sptypes.SavingsPlan{{SavingsPlanId: aws.String("sp-2")}},
+					SavingsPlans: []sptypes.SavingsPlan{{SavingsPlanId: aws.String("sp-2"), State: sptypes.SavingsPlanStateActive}},
 					NextToken:    tt.lastToken,
 				},
 			}}
@@ -595,7 +662,7 @@ func TestCollectSavingsPlans(t *testing.T) {
 			if err != nil {
 				t.Fatalf("collectSavingsPlans: %v", err)
 			}
-			want := []SavingsPlanResource{{ID: "sp-1"}, {ID: "sp-2"}}
+			want := []SavingsPlanResource{{ID: "sp-1", State: "active"}, {ID: "sp-2", State: "active"}}
 			if diff := cmp.Diff(want, got); diff != "" {
 				t.Errorf("savings plans mismatch (-want +got):\n%s", diff)
 			}
@@ -604,6 +671,43 @@ func TestCollectSavingsPlans(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("keeps only active plans", func(t *testing.T) {
+		client := &fakeSavingsPlansListerAPI{pages: []*savingsplans.DescribeSavingsPlansOutput{
+			{
+				SavingsPlans: []sptypes.SavingsPlan{
+					{SavingsPlanId: aws.String("sp-active"), State: sptypes.SavingsPlanStateActive},
+					{SavingsPlanId: aws.String("sp-retired"), State: sptypes.SavingsPlanStateRetired},
+				},
+			},
+		}}
+		got, err := collectSavingsPlans(context.Background(), client)
+		if err != nil {
+			t.Fatalf("collectSavingsPlans: %v", err)
+		}
+		want := []SavingsPlanResource{{ID: "sp-active", State: "active"}}
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("savings plans mismatch (-want +got):\n%s", diff)
+		}
+	})
+
+	t.Run("returns empty when no plan is active", func(t *testing.T) {
+		client := &fakeSavingsPlansListerAPI{pages: []*savingsplans.DescribeSavingsPlansOutput{
+			{
+				SavingsPlans: []sptypes.SavingsPlan{
+					{SavingsPlanId: aws.String("sp-retired"), State: sptypes.SavingsPlanStateRetired},
+					{SavingsPlanId: aws.String("sp-failed"), State: sptypes.SavingsPlanStatePaymentFailed},
+				},
+			},
+		}}
+		got, err := collectSavingsPlans(context.Background(), client)
+		if err != nil {
+			t.Fatalf("collectSavingsPlans: %v", err)
+		}
+		if diff := cmp.Diff([]SavingsPlanResource{}, got); diff != "" {
+			t.Errorf("savings plans mismatch (-want +got):\n%s", diff)
+		}
+	})
 
 	t.Run("propagates error", func(t *testing.T) {
 		wantErr := errors.New("describe failed")
@@ -638,6 +742,69 @@ func TestCollectPagedError(t *testing.T) {
 	}
 	if got != nil {
 		t.Errorf("items = %v, want nil", got)
+	}
+}
+
+// TestIsActiveReservationState は active の判定が大文字小文字を区別しないことを固定する。
+func TestIsActiveReservationState(t *testing.T) {
+	tests := []struct {
+		name  string
+		state string
+		want  bool
+	}{
+		{name: "lowercase active", state: "active", want: true},
+		{name: "uppercase active", state: "ACTIVE", want: true},
+		{name: "mixed case active", state: "Active", want: true},
+		{name: "retired", state: "retired", want: false},
+		{name: "payment pending", state: "payment-pending", want: false},
+		{name: "empty", state: "", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isActiveReservationState(tt.state); got != tt.want {
+				t.Errorf("isActiveReservationState(%q) = %t, want %t", tt.state, got, tt.want)
+			}
+		})
+	}
+}
+
+// TestMapReservedInstances は State が active の RI だけを写し、すべて active 以外のときも
+// nil ではなく空のスライスを返すことを固定する。
+func TestMapReservedInstances(t *testing.T) {
+	type item struct {
+		id    string
+		state string
+	}
+	convert := func(it item) ReservedInstanceResource {
+		return ReservedInstanceResource{ID: it.id, State: it.state}
+	}
+	tests := []struct {
+		name  string
+		items []item
+		want  []ReservedInstanceResource
+	}{
+		{
+			name:  "keeps active and drops retired",
+			items: []item{{id: "a", state: "active"}, {id: "r", state: "retired"}},
+			want:  []ReservedInstanceResource{{ID: "a", State: "active"}},
+		},
+		{
+			name:  "returns empty when no item is active",
+			items: []item{{id: "r", state: "retired"}, {id: "f", state: "payment-failed"}},
+			want:  []ReservedInstanceResource{},
+		},
+		{
+			name:  "returns empty for empty input",
+			items: nil,
+			want:  []ReservedInstanceResource{},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if diff := cmp.Diff(tt.want, mapReservedInstances(tt.items, convert)); diff != "" {
+				t.Errorf("reserved instances mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 

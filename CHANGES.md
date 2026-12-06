@@ -143,6 +143,8 @@
   - @sfuruya0612
 - [UPDATE] ECS の Tasks per cluster のグラフで、開いた直後に表示する期間の既定を 1 day から 7 days に変える (期間ボタンで 1 day と 1 month に切り替えられることは変わらない)
   - @sfuruya0612
+- [UPDATE] Reserved ページの購入済み一覧を、State が active の RI と Savings Plans だけに絞る (retired、payment-pending、payment-failed の予約を一覧から除く。FR-33。issue 0252)
+  - @sfuruya0612
 - [ADD] API サーバの Datadog コスト取得 (`GET /api/datadog/cost/historical`/`estimated`) を OAuth トークン優先・静的キー (`DATADOG_API_KEY`/`DATADOG_APP_KEY`) フォールバックの非破壊的な認証方式にする (`POST /api/datadog/auth/login/start`/`GET /api/datadog/auth/callback`/`GET /api/datadog/auth/login/status`/`POST /api/datadog/auth/logout` の 4 エンドポイントを追加し、frontend からの非同期ブラウザログインに対応する。OAuth トークンが未ログイン・期限切れでリフレッシュも失敗・破損している場合は `slog.Warn` を出した上で静的キーへ自動フォールバックし、静的キーも無ければ明確なエラーを返す。frontend の UI 変更は対象外)
   - @sfuruya0612
 - [ADD] Datadog CLI に OAuth 2.0 (Authorization Code + PKCE + Dynamic Client Registration) によるブラウザログインを追加する (`thief datadog auth login`/`logout`/`refresh`。トークンは `~/.config/thief/datadog/` にファイル権限 0600 で保存する。既存の `DATADOG_API_KEY`/`DATADOG_APP_KEY` 静的キー方式と `thief datadog historical`/`estimated` の挙動は変えない)
