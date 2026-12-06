@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/costexplorer"
 	cetypes "github.com/aws/aws-sdk-go-v2/service/costexplorer/types"
+	"golang.org/x/sync/errgroup"
 )
 
 // ReservationService は RI のカバレッジと使用率を取得する対象のサービス。
@@ -85,7 +86,6 @@ type ReservationUtilizationResource struct {
 }
 
 // ReservedInstanceResource は購入済みのリザーブドインスタンスを保持する。
-// この issue では購入済み一覧を取得しないため、API は常に空配列を返す。
 type ReservedInstanceResource struct {
 	ID              string  `json:"id"`
 	InstanceType    string  `json:"instance_type"`
@@ -132,7 +132,6 @@ type SavingsPlansUtilizationResource struct {
 }
 
 // SavingsPlanResource は購入済みの Savings Plans を保持する。
-// この issue では購入済み一覧を取得しないため、API は常に空配列を返す。
 type SavingsPlanResource struct {
 	ID                string  `json:"id"`
 	ARN               string  `json:"arn"`
@@ -173,7 +172,7 @@ type ReservationQuery struct {
 // GetReservationSummary は指定したサービスの RI のカバレッジ、使用率、購入済み一覧を返す。
 // q.Service が空のときは EC2 を使う。開始日と終了日を両方受け取ったときだけその期間を使い、
 // そうでなければ直近 30 日を使う。Cost Explorer の呼び出し先は us-east-1 固定とする
-// (PRD の非機能要求)。q.Region は購入済み RI の取得 (後続の issue) で使う。
+// (PRD の非機能要求)。購入済み RI は q.Region のクライアントで取得する。
 func GetReservationSummary(ctx context.Context, q ReservationQuery) (ReservationSummary, error) {
 	if q.Service == "" {
 		q.Service = ReservationServiceEC2
@@ -182,35 +181,67 @@ func GetReservationSummary(ctx context.Context, q ReservationQuery) (Reservation
 	if err != nil {
 		return ReservationSummary{}, err
 	}
-	return getReservationSummary(ctx, client, q)
+	list := func(ctx context.Context, service ReservationService) ([]ReservedInstanceResource, error) {
+		return listReservedInstances(ctx, q.Profile, q.Region, service)
+	}
+	return getReservationSummary(ctx, client, q, list)
 }
 
-// getReservationSummary は Cost Explorer クライアントを受け取り、RI のカバレッジと使用率を
-// 取得してリソースへ変換する。クライアントの生成と分離しているのは、送る入力を単体テストで
-// 固定するためである。
-func getReservationSummary(ctx context.Context, client reservationAPI, q ReservationQuery) (ReservationSummary, error) {
+// getReservationSummary は Cost Explorer クライアントと購入済み一覧の取得関数を受け取り、
+// RI のカバレッジ、使用率、購入済み一覧を取得してリソースへ変換する。3 つの取得は互いに
+// 独立しているため errgroup で並列に実行する。いずれかが失敗したら部分的な結果を返さず
+// エラーにする。クライアントの生成と分離しているのは、送る入力を単体テストで固定するためである。
+func getReservationSummary(ctx context.Context, client reservationAPI, q ReservationQuery, list func(context.Context, ReservationService) ([]ReservedInstanceResource, error)) (ReservationSummary, error) {
 	start, end := reservationDateRange(q.Start, q.End)
 	period := &cetypes.DateInterval{Start: aws.String(start), End: aws.String(end)}
 	filter := costDimensionFilter(cetypes.DimensionService, []string{q.Service.costExplorerService()})
 	gran := costGranularity(q.Granularity)
 
-	coverageOut, err := client.GetReservationCoverage(ctx, &costexplorer.GetReservationCoverageInput{
-		TimePeriod:  period,
-		Filter:      &filter,
-		Granularity: gran,
-		Metrics:     []string{"Hour", "Cost"},
-	})
-	if err != nil {
-		return ReservationSummary{}, fmt.Errorf("get reservation coverage: %w", err)
-	}
+	var (
+		coverageOut    *costexplorer.GetReservationCoverageOutput
+		utilizationOut *costexplorer.GetReservationUtilizationOutput
+		reserved       []ReservedInstanceResource
+	)
 
-	utilizationOut, err := client.GetReservationUtilization(ctx, &costexplorer.GetReservationUtilizationInput{
-		TimePeriod:  period,
-		Filter:      &filter,
-		Granularity: gran,
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		out, err := client.GetReservationCoverage(gctx, &costexplorer.GetReservationCoverageInput{
+			TimePeriod:  period,
+			Filter:      &filter,
+			Granularity: gran,
+			Metrics:     []string{"Hour", "Cost"},
+		})
+		if err != nil {
+			return fmt.Errorf("get reservation coverage: %w", err)
+		}
+		coverageOut = out
+		return nil
 	})
-	if err != nil {
-		return ReservationSummary{}, fmt.Errorf("get reservation utilization: %w", err)
+	g.Go(func() error {
+		out, err := client.GetReservationUtilization(gctx, &costexplorer.GetReservationUtilizationInput{
+			TimePeriod:  period,
+			Filter:      &filter,
+			Granularity: gran,
+		})
+		if err != nil {
+			return fmt.Errorf("get reservation utilization: %w", err)
+		}
+		utilizationOut = out
+		return nil
+	})
+	g.Go(func() error {
+		items, err := list(gctx, q.Service)
+		if err != nil {
+			return fmt.Errorf("list reserved instances: %w", err)
+		}
+		reserved = items
+		return nil
+	})
+	if err := g.Wait(); err != nil {
+		return ReservationSummary{}, err
+	}
+	if reserved == nil {
+		reserved = []ReservedInstanceResource{}
 	}
 
 	return ReservationSummary{
@@ -219,39 +250,72 @@ func getReservationSummary(ctx context.Context, client reservationAPI, q Reserva
 		Service:           string(q.Service),
 		Coverage:          reservationCoverageResources(coverageOut),
 		Utilization:       reservationUtilizationResources(utilizationOut),
-		ReservedInstances: []ReservedInstanceResource{},
+		ReservedInstances: reserved,
 	}, nil
 }
 
-// GetSavingsPlansSummary は Savings Plans の全体の使用率とサービス別のカバレッジを返す。
-// Cost Explorer はグローバルなサービスのため us-east-1 を使う (GetCost と同じ)。
+// GetSavingsPlansSummary は Savings Plans の全体の使用率、サービス別のカバレッジ、
+// 購入済み一覧を返す。Cost Explorer はグローバルなサービスのため us-east-1 を使う (GetCost と同じ)。
 func GetSavingsPlansSummary(ctx context.Context, profile, start, end string) (SavingsPlansSummary, error) {
 	client, err := newCostExplorerClient(ctx, profile, "us-east-1")
 	if err != nil {
 		return SavingsPlansSummary{}, err
 	}
-	return getSavingsPlansSummary(ctx, client, start, end)
+	list := func(ctx context.Context) ([]SavingsPlanResource, error) {
+		return listSavingsPlans(ctx, profile)
+	}
+	return getSavingsPlansSummary(ctx, client, start, end, list)
 }
 
-// getSavingsPlansSummary は Cost Explorer クライアントを受け取り、Savings Plans の
-// サービス別カバレッジと全体の使用率を取得してリソースへ変換する。
+// getSavingsPlansSummary は Cost Explorer クライアントと購入済み一覧の取得関数を受け取り、
+// Savings Plans のサービス別カバレッジ、全体の使用率、購入済み一覧を取得してリソースへ変換する。
+// 3 つの取得は互いに独立しているため errgroup で並列に実行し、いずれかが失敗したら部分的な
+// 結果を返さずエラーにする。
 // GetSavingsPlansCoverage は GroupBy を指定すると Granularity を指定できないため、
 // カバレッジの取得では Granularity を空のままにする。
-func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, end string) (SavingsPlansSummary, error) {
+func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, end string, list func(context.Context) ([]SavingsPlanResource, error)) (SavingsPlansSummary, error) {
 	start, end = reservationDateRange(start, end)
 	period := &cetypes.DateInterval{Start: aws.String(start), End: aws.String(end)}
 
-	coverages, err := getSavingsPlansCoverages(ctx, client, period)
-	if err != nil {
+	var (
+		coverages      []cetypes.SavingsPlansCoverage
+		utilizationOut *costexplorer.GetSavingsPlansUtilizationOutput
+		savingsPlans   []SavingsPlanResource
+	)
+
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		items, err := getSavingsPlansCoverages(gctx, client, period)
+		if err != nil {
+			return err
+		}
+		coverages = items
+		return nil
+	})
+	g.Go(func() error {
+		out, err := client.GetSavingsPlansUtilization(gctx, &costexplorer.GetSavingsPlansUtilizationInput{
+			TimePeriod:  period,
+			Granularity: cetypes.GranularityDaily,
+		})
+		if err != nil {
+			return fmt.Errorf("get savings plans utilization: %w", err)
+		}
+		utilizationOut = out
+		return nil
+	})
+	g.Go(func() error {
+		items, err := list(gctx)
+		if err != nil {
+			return fmt.Errorf("list savings plans: %w", err)
+		}
+		savingsPlans = items
+		return nil
+	})
+	if err := g.Wait(); err != nil {
 		return SavingsPlansSummary{}, err
 	}
-
-	utilizationOut, err := client.GetSavingsPlansUtilization(ctx, &costexplorer.GetSavingsPlansUtilizationInput{
-		TimePeriod:  period,
-		Granularity: cetypes.GranularityDaily,
-	})
-	if err != nil {
-		return SavingsPlansSummary{}, fmt.Errorf("get savings plans utilization: %w", err)
+	if savingsPlans == nil {
+		savingsPlans = []SavingsPlanResource{}
 	}
 
 	return SavingsPlansSummary{
@@ -259,7 +323,7 @@ func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, e
 		EndTime:      end,
 		Coverage:     savingsPlansCoverageResources(coverages),
 		Utilization:  savingsPlansUtilizationResource(utilizationOut),
-		SavingsPlans: []SavingsPlanResource{},
+		SavingsPlans: savingsPlans,
 	}, nil
 }
 

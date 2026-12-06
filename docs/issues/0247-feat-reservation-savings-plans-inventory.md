@@ -25,7 +25,7 @@ FR-33 の受入基準は、購入済みの RI の一覧にこれらの列を表�
 - OpenSearch: `DescribeReservedInstances`
 - Savings Plans: `DescribeSavingsPlans`
 
-各 API は paginator で全ページを取得する。
+RDS、ElastiCache、OpenSearch は paginator で全ページを取得する。EC2 の `DescribeReservedInstances` はページを持たないため 1 回で取得する。Savings Plans の `DescribeSavingsPlans` は生成済みの paginator が無いため、`NextToken` を手動で辿る。
 RI はリージョン単位のため、`ReservationQuery.Region` を使う。
 Savings Plans はアカウント全体でリージョンに依存しないため、us-east-1 のクライアントを使う。
 
@@ -39,6 +39,8 @@ Savings Plans はアカウント全体でリージョンに依存しないため
 - Savings Plans は Cost Explorer ではなく Savings Plans API の `DescribeSavingsPlans` を使う。Cost Explorer の `GetSavingsPlansUtilization` は使用率を返すが、購入済みの一覧は返さない。
 - SDK の型からリソースへの変換は、サービスごとの非公開関数に分ける。変換を単体テストで固定できるようにするためである。
 - 取得は errgroup で並列にする。Cost Explorer の 2 リクエストと購入済み一覧の取得は互いに独立している。いずれかが失敗したら、部分的な結果を返さずエラーにする。
+- ページングは SDK の提供形に合わせる。RDS、ElastiCache、OpenSearch、Savings Plans は、`NextToken` を持つものは paginator か手動のループで全ページを辿る。EC2 の `DescribeReservedInstances` はページを持たないため 1 回で取得する。
+- 新たに `ec2:DescribeReservedInstances`、`rds:DescribeReservedDBInstances`、`elasticache:DescribeReservedCacheNodes`、`es:DescribeReservedInstances`、`savingsplans:DescribeSavingsPlans` の権限を要求する。権限が無いときは取得全体が 403 になり、同じレスポンスに含むカバレッジと使用率も表示できない。利用者向けの記載は issue 0249 で CHANGES.md に行う。
 
 ## 関連
 
@@ -77,13 +79,13 @@ func listElastiCacheReservedInstances(ctx context.Context, profile, region strin
 func listOpenSearchReservedInstances(ctx context.Context, profile, region string) ([]ReservedInstanceResource, error)
 ```
 
-各関数は既存のクライアント生成関数 (`newEC2Client`、`newRDSClient`、`newElastiCacheClient`、`newOpenSearchClient`) を使い、paginator で全ページを取得する。
-`listSavingsPlans` は既存の `newSavingsPlansClient` を使い、`DescribeSavingsPlans` の paginator で全ページを取得する。
+各関数は既存のクライアント生成関数 (`newEC2Client`、`newRDSClient`、`newElastiCacheClient`、`newOpenSearchClient`) を使う。RDS、ElastiCache、OpenSearch は paginator で全ページを取得する。EC2 の `DescribeReservedInstances` はページを持たないため、1 回の呼び出しで全件を取得する。
+`listSavingsPlans` は既存の `newSavingsPlansClient` を使う。`DescribeSavingsPlans` には生成済みの paginator が無いため、`NextToken` が空になるまで繰り返して全ページを取得する。
 
 変換は次の非公開関数に分ける。
 
 ```go
-func reservedInstanceFromEC2(ri ectypes.ReservedInstances) ReservedInstanceResource
+func reservedInstanceFromEC2(ri ec2types.ReservedInstances) ReservedInstanceResource
 func reservedInstanceFromRDS(ri rdstypes.ReservedDBInstance) ReservedInstanceResource
 func reservedInstanceFromElastiCache(ri cachetypes.ReservedCacheNode) ReservedInstanceResource
 func reservedInstanceFromOpenSearch(ri ostypes.ReservedInstance) ReservedInstanceResource
@@ -148,6 +150,9 @@ func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, e
 - `reservedInstanceFromRDS`、`reservedInstanceFromElastiCache`、`reservedInstanceFromOpenSearch` が `StartTime + Duration` から期限を作り、`MultiAZ` と `OfferingType` を写す。
 - `reservedEndTime` が、開始日 nil、開始日ゼロ、期間 0、期間が負のそれぞれで空文字を返し、正常な開始日と期間で開始日 + 期間を RFC3339 で返す。
 - `savingsPlanFromSDK` が、ID、ARN、種類、状態、コミットメント、通貨、支払い方式、期間、開始日、終了日、リージョン、インスタンスファミリ、前払い、月額、説明を写す。
+- `collectEC2ReservedInstances`、`collectRDSReservedInstances`、`collectElastiCacheReservedInstances`、`collectOpenSearchReservedInstances`、`collectSavingsPlans` を、SDK クライアントまたは paginator のフェイクで検証する。複数ページの連結、最終ページの `NextToken` が nil と空文字の両方での停止、取得エラーの伝播を固定する。
+- EC2 の変換テストで、`End` を `Start + Duration` から算出した値と異なる値にし、`End` を使う実装だけが通ることを固定する。
+- RDS と ElastiCache の変換で、`StartTime` と `Duration` が nil のとき、期限が空文字で `DurationSeconds` が 0 になることを固定する。
 - `getReservationSummary` に購入済み一覧の関数を注入し、`ReservedInstances` が入ることを固定する。注入した関数がエラーを返すとき、全体がエラーになることを固定する。
 - `getSavingsPlansSummary` に購入済み一覧の関数を注入し、`SavingsPlans` が入ることを固定する。
 - 購入済み一覧が空のとき、非 nil の空配列になることを固定する。

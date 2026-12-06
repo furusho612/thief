@@ -86,6 +86,18 @@ func (f *fakeReservationAPI) GetSavingsPlansUtilization(_ context.Context, param
 	return &costexplorer.GetSavingsPlansUtilizationOutput{}, nil
 }
 
+// emptyReservedInstances は購入済み RI が無いことを表す取得関数。このファイルの取得層の
+// テストは購入済み一覧を検証対象にしないため、空の一覧を返す。購入済み一覧の検証は
+// reservation_inventory_test.go が持つ。
+func emptyReservedInstances(context.Context, ReservationService) ([]ReservedInstanceResource, error) {
+	return []ReservedInstanceResource{}, nil
+}
+
+// emptySavingsPlans は購入済み Savings Plans が無いことを表す取得関数。
+func emptySavingsPlans(context.Context) ([]SavingsPlanResource, error) {
+	return []SavingsPlanResource{}, nil
+}
+
 func TestParseReservationService(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -432,7 +444,7 @@ func TestGetReservationSummarySendsInputs(t *testing.T) {
 				End:         "2026-12-01",
 				Granularity: "MONTHLY",
 			}
-			got, err := getReservationSummary(context.Background(), client, query)
+			got, err := getReservationSummary(context.Background(), client, query, emptyReservedInstances)
 			if err != nil {
 				t.Fatalf("getReservationSummary: %v", err)
 			}
@@ -511,7 +523,7 @@ func TestGetSavingsPlansSummarySendsInputs(t *testing.T) {
 		},
 	}
 	client := &fakeReservationAPI{savingsCoverageOutputs: []*costexplorer.GetSavingsPlansCoverageOutput{coverageOutput}, savingsUtilizationOutput: utilizationOutput}
-	got, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01")
+	got, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
 	if err != nil {
 		t.Fatalf("getSavingsPlansSummary: %v", err)
 	}
@@ -642,7 +654,7 @@ func TestReservationSummariesAreNonNilWhenEmpty(t *testing.T) {
 		End:         "2026-12-01",
 		Granularity: "DAILY",
 	}
-	reservation, err := getReservationSummary(context.Background(), &fakeReservationAPI{}, query)
+	reservation, err := getReservationSummary(context.Background(), &fakeReservationAPI{}, query, emptyReservedInstances)
 	if err != nil {
 		t.Fatalf("getReservationSummary: %v", err)
 	}
@@ -651,7 +663,7 @@ func TestReservationSummariesAreNonNilWhenEmpty(t *testing.T) {
 			reservation.Coverage, reservation.Utilization, reservation.ReservedInstances)
 	}
 
-	savings, err := getSavingsPlansSummary(context.Background(), &fakeReservationAPI{}, "2026-11-01", "2026-12-01")
+	savings, err := getSavingsPlansSummary(context.Background(), &fakeReservationAPI{}, "2026-11-01", "2026-12-01", emptySavingsPlans)
 	if err != nil {
 		t.Fatalf("getSavingsPlansSummary: %v", err)
 	}
@@ -674,7 +686,7 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 	t.Run("reservation coverage", func(t *testing.T) {
 		wantErr := errors.New("coverage failed")
 		client := &fakeReservationAPI{coverageErr: wantErr}
-		_, err := getReservationSummary(context.Background(), client, query)
+		_, err := getReservationSummary(context.Background(), client, query, emptyReservedInstances)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
 		}
@@ -683,7 +695,7 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 	t.Run("reservation utilization", func(t *testing.T) {
 		wantErr := errors.New("utilization failed")
 		client := &fakeReservationAPI{utilizationErr: wantErr}
-		_, err := getReservationSummary(context.Background(), client, query)
+		_, err := getReservationSummary(context.Background(), client, query, emptyReservedInstances)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
 		}
@@ -692,7 +704,7 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 	t.Run("savings plans coverage", func(t *testing.T) {
 		wantErr := errors.New("savings coverage failed")
 		client := &fakeReservationAPI{savingsCoverageErr: wantErr}
-		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01")
+		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
 		}
@@ -701,7 +713,7 @@ func TestReservationSummaryPropagatesErrors(t *testing.T) {
 	t.Run("savings plans utilization", func(t *testing.T) {
 		wantErr := errors.New("savings utilization failed")
 		client := &fakeReservationAPI{savingsUtilizationErr: wantErr}
-		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01")
+		_, err := getSavingsPlansSummary(context.Background(), client, "2026-11-01", "2026-12-01", emptySavingsPlans)
 		if !errors.Is(err, wantErr) {
 			t.Fatalf("err = %v, want wrapped %v", err, wantErr)
 		}
