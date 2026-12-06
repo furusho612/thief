@@ -77,6 +77,8 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/cost/forecast", s.handleCostForecast)
 	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/reservations", s.handleReservations)
 	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/reservations/recommendations", s.handleReservationRecommendations)
+	s.mux.HandleFunc("POST /api/aws/profiles/{profile}/savings-plans/recommendations", s.handleStartSavingsPlansRecommendation)
+	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/savings-plans/recommendations", s.handleSavingsPlansRecommendations)
 	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/savings-plans", s.handleSavingsPlans)
 	s.mux.HandleFunc("GET /api/aws/profiles/{profile}/pricing", s.handlePricing)
 

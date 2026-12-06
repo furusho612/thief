@@ -1129,6 +1129,41 @@ export interface ReservationRecommendationResourceRaw {
   currency_code: string;
 }
 
+// Savings Plans の購入推奨。金額と率は AWS が返す文字列をそのまま保持する。
+// 生成の開始 (POST) は推奨の ID と時刻だけを返す。
+export interface SavingsPlansRecommendationSummaryRaw {
+  savings_plans_type: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  currency_code: string;
+  hourly_commitment_to_purchase: string;
+  estimated_monthly_savings_amount: string;
+  estimated_savings_percentage: string;
+  recommendations: SavingsPlansRecommendationResourceRaw[];
+}
+
+export interface SavingsPlansRecommendationResourceRaw {
+  savings_plans_type: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  instance_family: string;
+  hourly_commitment_to_purchase: string;
+  estimated_monthly_savings: string;
+  estimated_savings_percentage: string;
+  estimated_roi: string;
+  currency_code: string;
+}
+
+export interface SavingsPlansRecommendationGenerationRaw {
+  recommendation_id: string;
+  generation_started_time: string;
+  estimated_completion_time: string;
+}
+
 // ============================================================
 // CloudFormation
 // ============================================================

@@ -21,6 +21,8 @@ import type {
   PriceTableRaw,
   ReservationRecommendationSummaryRaw,
   ReservationSummaryRaw,
+  SavingsPlansRecommendationGenerationRaw,
+  SavingsPlansRecommendationSummaryRaw,
   SavingsPlansSummaryRaw,
   RDSClusterParameterGroupRaw,
   RDSParameterRaw,
@@ -252,6 +254,51 @@ export function getReservationRecommendations(
     `/api/aws/profiles/${encodeURIComponent(profile)}/reservations/recommendations`,
     {
       service: opts.service,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+    },
+  );
+}
+
+// Savings Plans の購入推奨の条件。type は必須 (COMPUTE_SP / EC2_INSTANCE_SP /
+// DATABASE_SP / SAGEMAKER_SP)、lookback は対象期間 (SEVEN_DAYS / THIRTY_DAYS /
+// SIXTY_DAYS)、term は予約期間 (ONE_YEAR / THREE_YEARS)、payment は支払い方式
+// (NO_UPFRONT / PARTIAL_UPFRONT / ALL_UPFRONT)。type 以外の空文字は backend が既定値を使う。
+export interface SavingsPlansRecommendationQueryOptions {
+  type: string;
+  lookback: string;
+  term: string;
+  payment: string;
+}
+
+// 購入推奨の生成を開始する。生成は非同期で、完了予定時刻を返す。副作用があるため
+// backend はキャッシュしない。完了後に getSavingsPlansRecommendations で取得する。
+export function startSavingsPlansRecommendationGeneration(
+  profile: string,
+  opts: SavingsPlansRecommendationQueryOptions,
+): Promise<SavingsPlansRecommendationGenerationRaw> {
+  return apiPost<SavingsPlansRecommendationGenerationRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans/recommendations`,
+    {
+      type: opts.type,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+    },
+  );
+}
+
+// 生成済みの Savings Plans の購入推奨を取得する。Cost Explorer はグローバルなサービスの
+// ためリージョンは送らない。
+export function getSavingsPlansRecommendations(
+  profile: string,
+  opts: SavingsPlansRecommendationQueryOptions,
+): Promise<SavingsPlansRecommendationSummaryRaw> {
+  return apiGet<SavingsPlansRecommendationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans/recommendations`,
+    {
+      type: opts.type,
       lookback: opts.lookback,
       term: opts.term,
       payment: opts.payment,

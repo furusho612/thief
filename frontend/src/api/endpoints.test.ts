@@ -4,6 +4,8 @@ import {
   getReservationRecommendations,
   getReservations,
   getSavingsPlans,
+  getSavingsPlansRecommendations,
+  startSavingsPlansRecommendationGeneration,
 } from './endpoints';
 
 // fetch に渡された URL を取り出して検証する。buildUrl (client.ts の非公開関数) を
@@ -128,5 +130,55 @@ describe('getReservationRecommendations', () => {
     expect(url.searchParams.get('payment')).toBe('ALL_UPFRONT');
     // 購入推奨はアカウント全体の値で、backend もリージョンを受け取らない。
     expect(url.searchParams.has('region')).toBe(false);
+  });
+});
+
+describe('getSavingsPlansRecommendations', () => {
+  it('パスとクエリパラメータを組み立てる', async () => {
+    const fetchMock = stubFetch();
+
+    await getSavingsPlansRecommendations('test-profile', {
+      type: 'COMPUTE_SP',
+      lookback: 'SIXTY_DAYS',
+      term: 'THREE_YEARS',
+      payment: 'ALL_UPFRONT',
+    });
+
+    const url = requestedUrl(fetchMock);
+    expect(url.pathname).toBe('/api/aws/profiles/test-profile/savings-plans/recommendations');
+    expect(url.searchParams.get('type')).toBe('COMPUTE_SP');
+    expect(url.searchParams.get('lookback')).toBe('SIXTY_DAYS');
+    expect(url.searchParams.get('term')).toBe('THREE_YEARS');
+    expect(url.searchParams.get('payment')).toBe('ALL_UPFRONT');
+    // Cost Explorer はグローバルなサービスで、backend もリージョンを受け取らない。
+    expect(url.searchParams.has('region')).toBe(false);
+  });
+});
+
+describe('startSavingsPlansRecommendationGeneration', () => {
+  it('パスを組み立て、本文に 4 つの条件を送る', async () => {
+    const fetchMock = stubFetch();
+
+    await startSavingsPlansRecommendationGeneration('test-profile', {
+      type: 'DATABASE_SP',
+      lookback: 'THIRTY_DAYS',
+      term: 'ONE_YEAR',
+      payment: 'NO_UPFRONT',
+    });
+
+    const call = fetchMock.mock.calls.at(0);
+    if (call === undefined) throw new Error('fetch was not called');
+    const url = new URL(String(call[0]));
+    expect(url.pathname).toBe('/api/aws/profiles/test-profile/savings-plans/recommendations');
+    expect(url.search).toBe('');
+
+    const init = call[1] as RequestInit;
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({
+      type: 'DATABASE_SP',
+      lookback: 'THIRTY_DAYS',
+      term: 'ONE_YEAR',
+      payment: 'NO_UPFRONT',
+    });
   });
 });

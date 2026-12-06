@@ -1,0 +1,26 @@
+{
+  "savings_plans_type": "s1",
+  "account_scope": "s2",
+  "lookback_period_in_days": "s3",
+  "payment_option": "s4",
+  "term_in_years": "s5",
+  "currency_code": "s6",
+  "hourly_commitment_to_purchase": "s7",
+  "estimated_monthly_savings_amount": "s8",
+  "estimated_savings_percentage": "s9",
+  "recommendations": [
+    {
+      "savings_plans_type": "s10",
+      "account_scope": "s11",
+      "lookback_period_in_days": "s12",
+      "payment_option": "s13",
+      "term_in_years": "s14",
+      "instance_family": "s15",
+      "hourly_commitment_to_purchase": "s16",
+      "estimated_monthly_savings": "s17",
+      "estimated_savings_percentage": "s18",
+      "estimated_roi": "s19",
+      "currency_code": "s20"
+    }
+  ]
+}

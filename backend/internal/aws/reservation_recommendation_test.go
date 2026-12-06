@@ -539,3 +539,416 @@ func TestGetReservationRecommendationsRejectsInvalidService(t *testing.T) {
 		t.Fatalf("err = %v, want ErrInvalidReservationService", err)
 	}
 }
+
+// fakeSavingsPlansRecommendationGetter は savingsPlansRecommendationGetter の手書きフェイク。
+// pages を呼び出し順に返し、err が設定されているときは次のページでエラーを返す。受け取った
+// 入力を inputs に、NextPageToken を tokens に記録する。
+type fakeSavingsPlansRecommendationGetter struct {
+	pages  []*costexplorer.GetSavingsPlansPurchaseRecommendationOutput
+	index  int
+	err    error
+	inputs []costexplorer.GetSavingsPlansPurchaseRecommendationInput
+	tokens []*string
+}
+
+func (f *fakeSavingsPlansRecommendationGetter) GetSavingsPlansPurchaseRecommendation(_ context.Context, params *costexplorer.GetSavingsPlansPurchaseRecommendationInput, _ ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansPurchaseRecommendationOutput, error) {
+	f.inputs = append(f.inputs, *params)
+	f.tokens = append(f.tokens, params.NextPageToken)
+	if f.err != nil {
+		return nil, f.err
+	}
+	page := f.pages[f.index]
+	f.index++
+	return page, nil
+}
+
+// fakeSavingsPlansRecommendationStarter は savingsPlansRecommendationStarter の手書きフェイク。
+type fakeSavingsPlansRecommendationStarter struct {
+	output *costexplorer.StartSavingsPlansPurchaseRecommendationGenerationOutput
+	err    error
+	calls  int
+}
+
+func (f *fakeSavingsPlansRecommendationStarter) StartSavingsPlansPurchaseRecommendationGeneration(_ context.Context, _ *costexplorer.StartSavingsPlansPurchaseRecommendationGenerationInput, _ ...func(*costexplorer.Options)) (*costexplorer.StartSavingsPlansPurchaseRecommendationGenerationOutput, error) {
+	f.calls++
+	return f.output, f.err
+}
+
+// TestParseSavingsPlansType は Savings Plans の種類が 4 種類だけを受け付け、空文字とそれ以外で
+// エラーになることを固定する。
+func TestParseSavingsPlansType(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    cetypes.SupportedSavingsPlansType
+		wantErr bool
+	}{
+		{name: "compute", raw: "COMPUTE_SP", want: cetypes.SupportedSavingsPlansTypeComputeSp},
+		{name: "ec2 instance", raw: "EC2_INSTANCE_SP", want: cetypes.SupportedSavingsPlansTypeEc2InstanceSp},
+		{name: "database", raw: "DATABASE_SP", want: cetypes.SupportedSavingsPlansTypeDatabaseSp},
+		{name: "sagemaker", raw: "SAGEMAKER_SP", want: cetypes.SupportedSavingsPlansTypeSagemakerSp},
+		{name: "empty", raw: "", wantErr: true},
+		{name: "unknown", raw: "LAMBDA_SP", wantErr: true},
+		{name: "lowercase", raw: "compute_sp", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseSavingsPlansType(tt.raw)
+			if tt.wantErr {
+				if !errors.Is(err, ErrInvalidReservationRecommendationOption) {
+					t.Fatalf("err = %v, want ErrInvalidReservationRecommendationOption", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("type = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestNormalizeSavingsPlansRecommendationOptions は対象期間、予約期間、支払い方式の空文字と
+// 明示値が同じ正規化値になり、種類は必須で、不正値でエラーになることを固定する。
+func TestNormalizeSavingsPlansRecommendationOptions(t *testing.T) {
+	t.Run("empty defaults normalize to the same values", func(t *testing.T) {
+		emptyType, emptyLookback, emptyTerm, emptyPayment, err := NormalizeSavingsPlansRecommendationOptions("COMPUTE_SP", "", "", "")
+		if err != nil {
+			t.Fatalf("empty options: %v", err)
+		}
+		explicitType, explicitLookback, explicitTerm, explicitPayment, err := NormalizeSavingsPlansRecommendationOptions("COMPUTE_SP", "THIRTY_DAYS", "ONE_YEAR", "NO_UPFRONT")
+		if err != nil {
+			t.Fatalf("explicit defaults: %v", err)
+		}
+		if emptyType != explicitType || emptyLookback != explicitLookback || emptyTerm != explicitTerm || emptyPayment != explicitPayment {
+			t.Errorf("empty = (%q, %q, %q, %q), explicit = (%q, %q, %q, %q), want the same",
+				emptyType, emptyLookback, emptyTerm, emptyPayment, explicitType, explicitLookback, explicitTerm, explicitPayment)
+		}
+		if emptyType != "COMPUTE_SP" || emptyLookback != "THIRTY_DAYS" || emptyTerm != "ONE_YEAR" || emptyPayment != "NO_UPFRONT" {
+			t.Errorf("normalized = (%q, %q, %q, %q), want (COMPUTE_SP, THIRTY_DAYS, ONE_YEAR, NO_UPFRONT)",
+				emptyType, emptyLookback, emptyTerm, emptyPayment)
+		}
+	})
+
+	t.Run("accepted non-default values pass through", func(t *testing.T) {
+		savingsPlansType, lookback, term, payment, err := NormalizeSavingsPlansRecommendationOptions("DATABASE_SP", "SIXTY_DAYS", "THREE_YEARS", "ALL_UPFRONT")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if savingsPlansType != "DATABASE_SP" || lookback != "SIXTY_DAYS" || term != "THREE_YEARS" || payment != "ALL_UPFRONT" {
+			t.Errorf("normalized = (%q, %q, %q, %q), want (DATABASE_SP, SIXTY_DAYS, THREE_YEARS, ALL_UPFRONT)", savingsPlansType, lookback, term, payment)
+		}
+	})
+
+	tests := []struct {
+		name                       string
+		savingsPlansType, lookback string
+		term, payment              string
+	}{
+		{name: "empty type", savingsPlansType: "", lookback: "THIRTY_DAYS", term: "ONE_YEAR", payment: "NO_UPFRONT"},
+		{name: "invalid type", savingsPlansType: "LAMBDA_SP", lookback: "THIRTY_DAYS", term: "ONE_YEAR", payment: "NO_UPFRONT"},
+		{name: "invalid lookback", savingsPlansType: "COMPUTE_SP", lookback: "NINETY_DAYS", term: "ONE_YEAR", payment: "NO_UPFRONT"},
+		{name: "invalid term", savingsPlansType: "COMPUTE_SP", lookback: "THIRTY_DAYS", term: "FIVE_YEARS", payment: "NO_UPFRONT"},
+		{name: "invalid payment", savingsPlansType: "COMPUTE_SP", lookback: "THIRTY_DAYS", term: "ONE_YEAR", payment: "SOME_UPFRONT"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, _, _, err := NormalizeSavingsPlansRecommendationOptions(tt.savingsPlansType, tt.lookback, tt.term, tt.payment)
+			if !errors.Is(err, ErrInvalidReservationRecommendationOption) {
+				t.Fatalf("err = %v, want ErrInvalidReservationRecommendationOption", err)
+			}
+		})
+	}
+}
+
+// TestSavingsPlansRecommendationResource は推奨の詳細からインスタンスファミリ、時間あたりの
+// コミットメント、推定月額の削減額、削減率、ROI、通貨を写すことを固定する。SavingsPlansDetails
+// と金額が nil のときは空文字になることも固定する。
+func TestSavingsPlansRecommendationResource(t *testing.T) {
+	detail := cetypes.SavingsPlansPurchaseRecommendationDetail{
+		SavingsPlansDetails:           &cetypes.SavingsPlansDetails{InstanceFamily: aws.String("m5")},
+		HourlyCommitmentToPurchase:    aws.String("1.23"),
+		EstimatedMonthlySavingsAmount: aws.String("45.67"),
+		EstimatedSavingsPercentage:    aws.String("22.5"),
+		EstimatedROI:                  aws.String("31.2"),
+		CurrencyCode:                  aws.String("USD"),
+	}
+	want := SavingsPlansRecommendationResource{
+		InstanceFamily:             "m5",
+		HourlyCommitmentToPurchase: "1.23",
+		EstimatedMonthlySavings:    "45.67",
+		EstimatedSavingsPercentage: "22.5",
+		EstimatedROI:               "31.2",
+		CurrencyCode:               "USD",
+	}
+	if diff := cmp.Diff(want, savingsPlansRecommendationResource(detail)); diff != "" {
+		t.Errorf("resource mismatch (-want +got):\n%s", diff)
+	}
+
+	got := savingsPlansRecommendationResource(cetypes.SavingsPlansPurchaseRecommendationDetail{})
+	if diff := cmp.Diff(SavingsPlansRecommendationResource{}, got); diff != "" {
+		t.Errorf("nil detail mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// TestSavingsPlansRecommendationSummary は各詳細を 1 行ずつ出力し、共通条件とサマリーを写し、
+// 合計の削減額と削減率を行の値の合計から計算することを固定する。
+func TestSavingsPlansRecommendationSummary(t *testing.T) {
+	recommendations := []cetypes.SavingsPlansPurchaseRecommendation{
+		{
+			SavingsPlansType:     cetypes.SupportedSavingsPlansTypeComputeSp,
+			AccountScope:         cetypes.AccountScopePayer,
+			LookbackPeriodInDays: cetypes.LookbackPeriodInDaysThirtyDays,
+			PaymentOption:        cetypes.PaymentOptionNoUpfront,
+			TermInYears:          cetypes.TermInYearsOneYear,
+			SavingsPlansPurchaseRecommendationSummary: &cetypes.SavingsPlansPurchaseRecommendationSummary{
+				CurrencyCode:               aws.String("USD"),
+				HourlyCommitmentToPurchase: aws.String("1.23"),
+			},
+			SavingsPlansPurchaseRecommendationDetails: []cetypes.SavingsPlansPurchaseRecommendationDetail{
+				{
+					SavingsPlansDetails:           &cetypes.SavingsPlansDetails{InstanceFamily: aws.String("m5")},
+					HourlyCommitmentToPurchase:    aws.String("1.00"),
+					EstimatedMonthlySavingsAmount: aws.String("20"),
+					EstimatedOnDemandCost:         aws.String("100"),
+					EstimatedSavingsPercentage:    aws.String("20"),
+					EstimatedROI:                  aws.String("30"),
+					CurrencyCode:                  aws.String("USD"),
+				},
+				{
+					SavingsPlansDetails:           &cetypes.SavingsPlansDetails{InstanceFamily: aws.String("c5")},
+					HourlyCommitmentToPurchase:    aws.String("0.50"),
+					EstimatedMonthlySavingsAmount: aws.String("10"),
+					EstimatedOnDemandCost:         aws.String("50"),
+					EstimatedSavingsPercentage:    aws.String("10"),
+					EstimatedROI:                  aws.String("15"),
+					CurrencyCode:                  aws.String("USD"),
+				},
+			},
+		},
+	}
+
+	want := SavingsPlansRecommendationSummary{
+		SavingsPlansType:              "COMPUTE_SP",
+		AccountScope:                  "PAYER",
+		LookbackPeriodInDays:          "THIRTY_DAYS",
+		PaymentOption:                 "NO_UPFRONT",
+		TermInYears:                   "ONE_YEAR",
+		CurrencyCode:                  "USD",
+		HourlyCommitmentToPurchase:    "1.23",
+		EstimatedMonthlySavingsAmount: "30.00",
+		EstimatedSavingsPercentage:    "20.00",
+		Recommendations: []SavingsPlansRecommendationResource{
+			{
+				SavingsPlansType:           "COMPUTE_SP",
+				AccountScope:               "PAYER",
+				LookbackPeriodInDays:       "THIRTY_DAYS",
+				PaymentOption:              "NO_UPFRONT",
+				TermInYears:                "ONE_YEAR",
+				InstanceFamily:             "m5",
+				HourlyCommitmentToPurchase: "1.00",
+				EstimatedMonthlySavings:    "20",
+				EstimatedSavingsPercentage: "20",
+				EstimatedROI:               "30",
+				CurrencyCode:               "USD",
+			},
+			{
+				SavingsPlansType:           "COMPUTE_SP",
+				AccountScope:               "PAYER",
+				LookbackPeriodInDays:       "THIRTY_DAYS",
+				PaymentOption:              "NO_UPFRONT",
+				TermInYears:                "ONE_YEAR",
+				InstanceFamily:             "c5",
+				HourlyCommitmentToPurchase: "0.50",
+				EstimatedMonthlySavings:    "10",
+				EstimatedSavingsPercentage: "10",
+				EstimatedROI:               "15",
+				CurrencyCode:               "USD",
+			},
+		},
+	}
+	if diff := cmp.Diff(want, savingsPlansRecommendationSummary(recommendations)); diff != "" {
+		t.Errorf("summary mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// TestSavingsPlansRecommendationSummaryEmpty は推奨が nil と空スライスのどちらでも
+// Recommendations が nil ではなく空配列になり、合計削減額が 0.00 になることを固定する。
+func TestSavingsPlansRecommendationSummaryEmpty(t *testing.T) {
+	want := SavingsPlansRecommendationSummary{
+		EstimatedMonthlySavingsAmount: "0.00",
+		Recommendations:               []SavingsPlansRecommendationResource{},
+	}
+	for _, tt := range []struct {
+		name            string
+		recommendations []cetypes.SavingsPlansPurchaseRecommendation
+	}{
+		{name: "nil", recommendations: nil},
+		{name: "empty details", recommendations: []cetypes.SavingsPlansPurchaseRecommendation{{}}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := savingsPlansRecommendationSummary(tt.recommendations)
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("summary mismatch (-want +got):\n%s", diff)
+			}
+			if got.Recommendations == nil {
+				t.Error("recommendations is nil, want empty slice")
+			}
+		})
+	}
+}
+
+// TestSavingsPlansRecommendationInput は Cost Explorer に送る種類、対象期間、予約期間、
+// 支払い方式を固定する。
+func TestSavingsPlansRecommendationInput(t *testing.T) {
+	input := savingsPlansRecommendationInput(
+		cetypes.SupportedSavingsPlansTypeDatabaseSp,
+		cetypes.LookbackPeriodInDaysSixtyDays,
+		cetypes.TermInYearsThreeYears,
+		cetypes.PaymentOptionAllUpfront,
+	)
+	if input.SavingsPlansType != cetypes.SupportedSavingsPlansTypeDatabaseSp {
+		t.Errorf("SavingsPlansType = %q, want %q", input.SavingsPlansType, cetypes.SupportedSavingsPlansTypeDatabaseSp)
+	}
+	if input.LookbackPeriodInDays != cetypes.LookbackPeriodInDaysSixtyDays {
+		t.Errorf("LookbackPeriodInDays = %q, want %q", input.LookbackPeriodInDays, cetypes.LookbackPeriodInDaysSixtyDays)
+	}
+	if input.TermInYears != cetypes.TermInYearsThreeYears {
+		t.Errorf("TermInYears = %q, want %q", input.TermInYears, cetypes.TermInYearsThreeYears)
+	}
+	if input.PaymentOption != cetypes.PaymentOptionAllUpfront {
+		t.Errorf("PaymentOption = %q, want %q", input.PaymentOption, cetypes.PaymentOptionAllUpfront)
+	}
+}
+
+// TestGetSavingsPlansRecommendationsPaginates は NextPageToken を持つ 2 ページを取得し、
+// 2 ページ目のトークンを送り、Recommendations を連結することを固定する。
+func TestGetSavingsPlansRecommendationsPaginates(t *testing.T) {
+	first := &costexplorer.GetSavingsPlansPurchaseRecommendationOutput{
+		NextPageToken: aws.String("page-2"),
+		SavingsPlansPurchaseRecommendation: &cetypes.SavingsPlansPurchaseRecommendation{
+			SavingsPlansPurchaseRecommendationDetails: []cetypes.SavingsPlansPurchaseRecommendationDetail{{
+				SavingsPlansDetails: &cetypes.SavingsPlansDetails{InstanceFamily: aws.String("m5")},
+			}},
+		},
+	}
+	second := &costexplorer.GetSavingsPlansPurchaseRecommendationOutput{
+		SavingsPlansPurchaseRecommendation: &cetypes.SavingsPlansPurchaseRecommendation{
+			SavingsPlansPurchaseRecommendationDetails: []cetypes.SavingsPlansPurchaseRecommendationDetail{{
+				SavingsPlansDetails: &cetypes.SavingsPlansDetails{InstanceFamily: aws.String("c5")},
+			}},
+		},
+	}
+	getter := &fakeSavingsPlansRecommendationGetter{pages: []*costexplorer.GetSavingsPlansPurchaseRecommendationOutput{first, second}}
+	base := savingsPlansRecommendationInput(
+		cetypes.SupportedSavingsPlansTypeComputeSp,
+		cetypes.LookbackPeriodInDaysThirtyDays,
+		cetypes.TermInYearsOneYear,
+		cetypes.PaymentOptionNoUpfront,
+	)
+
+	got, err := getSavingsPlansRecommendations(context.Background(), getter, base)
+	if err != nil {
+		t.Fatalf("getSavingsPlansRecommendations: %v", err)
+	}
+	if len(got.Recommendations) != 2 {
+		t.Fatalf("recommendations length = %d, want 2", len(got.Recommendations))
+	}
+	if got.Recommendations[0].InstanceFamily != "m5" {
+		t.Errorf("first instance family = %q, want m5", got.Recommendations[0].InstanceFamily)
+	}
+	if got.Recommendations[1].InstanceFamily != "c5" {
+		t.Errorf("second instance family = %q, want c5", got.Recommendations[1].InstanceFamily)
+	}
+	if getter.index != 2 {
+		t.Errorf("pages read = %d, want 2", getter.index)
+	}
+	if len(getter.tokens) != 2 {
+		t.Fatalf("calls = %d, want 2", len(getter.tokens))
+	}
+	if getter.tokens[0] != nil {
+		t.Errorf("first NextPageToken = %v, want nil", getter.tokens[0])
+	}
+	if token := getter.tokens[1]; token == nil || *token != "page-2" {
+		t.Errorf("second NextPageToken = %v, want page-2", token)
+	}
+	// 2 回目も同じ 4 つの条件を送る。
+	if getter.inputs[1].SavingsPlansType != cetypes.SupportedSavingsPlansTypeComputeSp ||
+		getter.inputs[1].LookbackPeriodInDays != cetypes.LookbackPeriodInDaysThirtyDays ||
+		getter.inputs[1].TermInYears != cetypes.TermInYearsOneYear ||
+		getter.inputs[1].PaymentOption != cetypes.PaymentOptionNoUpfront {
+		t.Errorf("second input = %+v, want the same four conditions", getter.inputs[1])
+	}
+}
+
+// TestGetSavingsPlansRecommendationsPropagatesError は取得エラーをラップして返すことを固定する。
+func TestGetSavingsPlansRecommendationsPropagatesError(t *testing.T) {
+	wantErr := errors.New("recommendation failed")
+	getter := &fakeSavingsPlansRecommendationGetter{
+		pages: []*costexplorer.GetSavingsPlansPurchaseRecommendationOutput{{}},
+		err:   wantErr,
+	}
+	_, err := getSavingsPlansRecommendations(context.Background(), getter, &costexplorer.GetSavingsPlansPurchaseRecommendationInput{})
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want wrapped %v", err, wantErr)
+	}
+}
+
+// TestStartSavingsPlansRecommendationGenerationMapsOutput は生成の開始の出力から推奨の ID、
+// 開始時刻、完了予定時刻を写すことを固定する。
+func TestStartSavingsPlansRecommendationGenerationMapsOutput(t *testing.T) {
+	starter := &fakeSavingsPlansRecommendationStarter{
+		output: &costexplorer.StartSavingsPlansPurchaseRecommendationGenerationOutput{
+			RecommendationId:        aws.String("rec-1"),
+			GenerationStartedTime:   aws.String("2026-12-06T00:00:00Z"),
+			EstimatedCompletionTime: aws.String("2026-12-06T01:00:00Z"),
+		},
+	}
+	got, err := startSavingsPlansRecommendationGeneration(context.Background(), starter)
+	if err != nil {
+		t.Fatalf("startSavingsPlansRecommendationGeneration: %v", err)
+	}
+	want := SavingsPlansRecommendationGeneration{
+		RecommendationID:        "rec-1",
+		GenerationStartedTime:   "2026-12-06T00:00:00Z",
+		EstimatedCompletionTime: "2026-12-06T01:00:00Z",
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("generation mismatch (-want +got):\n%s", diff)
+	}
+	if starter.calls != 1 {
+		t.Errorf("calls = %d, want 1", starter.calls)
+	}
+}
+
+// TestStartSavingsPlansRecommendationGenerationValidatesOptions は入口の 4 つの値の検証が
+// 不正値を拒否することを固定する。検証はクライアント生成より前に行われるため、実 AWS へは
+// 接続しない。
+func TestStartSavingsPlansRecommendationGenerationValidatesOptions(t *testing.T) {
+	tests := []struct {
+		name                       string
+		savingsPlansType, lookback string
+		term, payment              string
+	}{
+		{name: "empty type", savingsPlansType: "", lookback: "THIRTY_DAYS", term: "ONE_YEAR", payment: "NO_UPFRONT"},
+		{name: "invalid lookback", savingsPlansType: "COMPUTE_SP", lookback: "NINETY_DAYS", term: "ONE_YEAR", payment: "NO_UPFRONT"},
+		{name: "invalid term", savingsPlansType: "COMPUTE_SP", lookback: "THIRTY_DAYS", term: "FIVE_YEARS", payment: "NO_UPFRONT"},
+		{name: "invalid payment", savingsPlansType: "COMPUTE_SP", lookback: "THIRTY_DAYS", term: "ONE_YEAR", payment: "SOME_UPFRONT"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := StartSavingsPlansRecommendationGeneration(context.Background(), SavingsPlansRecommendationQuery{
+				Profile:  "prod",
+				Type:     tt.savingsPlansType,
+				Lookback: tt.lookback,
+				Term:     tt.term,
+				Payment:  tt.payment,
+			})
+			if !errors.Is(err, ErrInvalidReservationRecommendationOption) {
+				t.Fatalf("err = %v, want ErrInvalidReservationRecommendationOption", err)
+			}
+		})
+	}
+}

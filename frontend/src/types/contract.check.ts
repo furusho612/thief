@@ -42,6 +42,9 @@ import type {
   SavingsPlanResourceRaw,
   ReservationRecommendationSummaryRaw,
   ReservationRecommendationResourceRaw,
+  SavingsPlansRecommendationSummaryRaw,
+  SavingsPlansRecommendationResourceRaw,
+  SavingsPlansRecommendationGenerationRaw,
   DynamoRaw,
   DynamoKeyAttributeRaw,
   DynamoIndexSchemaRaw,
@@ -134,6 +137,9 @@ import savingsPlansUtilizationResource from './__contract__/SavingsPlansUtilizat
 import savingsPlanResource from './__contract__/SavingsPlanResource.json';
 import reservationRecommendationSummary from './__contract__/ReservationRecommendationSummary.json';
 import reservationRecommendationResource from './__contract__/ReservationRecommendationResource.json';
+import savingsPlansRecommendationSummary from './__contract__/SavingsPlansRecommendationSummary.json';
+import savingsPlansRecommendationResource from './__contract__/SavingsPlansRecommendationResource.json';
+import savingsPlansRecommendationGeneration from './__contract__/SavingsPlansRecommendationGeneration.json';
 import dynamo from './__contract__/DynamoResource.json';
 import dynamoKeyAttribute from './__contract__/DynamoKeyAttribute.json';
 import dynamoIndexSchema from './__contract__/DynamoIndexSchema.json';
@@ -237,7 +243,7 @@ type Expect<T extends true> = T;
 type PriceRateRawWidened = Omit<PriceRateRaw, 'model'> & { model: string };
 type PriceTableRawWidened = Omit<PriceTableRaw, 'rates'> & { rates: PriceRateRawWidened[] };
 
-// 契約対象 78 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
+// 契約対象 81 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
 export type ContractChecks = [
   Expect<Contract<typeof apigw, APIGWRaw>>,
   Expect<Contract<typeof athenaCatalog, AthenaCatalogRaw>>,
@@ -271,6 +277,13 @@ export type ContractChecks = [
   Expect<Contract<typeof savingsPlanResource, SavingsPlanResourceRaw>>,
   Expect<Contract<typeof reservationRecommendationSummary, ReservationRecommendationSummaryRaw>>,
   Expect<Contract<typeof reservationRecommendationResource, ReservationRecommendationResourceRaw>>,
+  Expect<Contract<typeof savingsPlansRecommendationSummary, SavingsPlansRecommendationSummaryRaw>>,
+  Expect<
+    Contract<typeof savingsPlansRecommendationResource, SavingsPlansRecommendationResourceRaw>
+  >,
+  Expect<
+    Contract<typeof savingsPlansRecommendationGeneration, SavingsPlansRecommendationGenerationRaw>
+  >,
   Expect<Contract<typeof dynamo, DynamoRaw>>,
   Expect<Contract<typeof dynamoKeyAttribute, DynamoKeyAttributeRaw>>,
   Expect<Contract<typeof dynamoIndexSchema, DynamoIndexSchemaRaw>>,

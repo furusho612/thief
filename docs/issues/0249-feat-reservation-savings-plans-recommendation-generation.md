@@ -26,6 +26,7 @@ API は 2 本を追加する。
 ### 設計判断
 
 - 生成は非同期のため、開始と取得を別のエンドポイントに分ける。画面は生成の完了予定時刻を表示し、利用者が取得を再実行する。
+- 生成の開始 API は入力パラメータを持たないため、種類、対象期間、予約期間、支払い方式は生成の開始前の検証にだけ使い、取得 API で指定する。
 - 生成の開始は副作用があり、生成のたびに AWS 側の計算が走る。キャッシュせず、呼ぶたびに実行する。
 - 行ごとの推奨の金額と率は、AWS が返す文字列をそのまま保持する。合計の削減額と削減率は、行の値を加算して小数 2 桁で表す。
 - `GetSavingsPlansPurchaseRecommendation` は `NextPageToken` を持つため、空になるまで取得して行を連結する。
@@ -199,7 +200,7 @@ export function getSavingsPlansRecommendations(profile: string, opts: SavingsPla
 - `parseSavingsPlansType` が、4 種類を受け付け、空文字とそれ以外でエラーになる。
 - `savingsPlansRecommendationResource` が、時間あたりのコミットメント、推定月額の削減額、削減率、ROI、通貨、インスタンスファミリを写す。
 - `savingsPlansRecommendationSummary` が、サマリーを写し、詳細が空と nil の両方で `recommendations` を空配列にする。
-- フェイクの Cost Explorer で、`StartSavingsPlansPurchaseRecommendationGeneration` に渡す 4 つの値を固定し、応答の ID と時刻を写す。
+- `StartSavingsPlansRecommendationGeneration` が種類、対象期間、予約期間、支払い方式を検証し、生成の開始 API には空の入力を渡し、応答の ID と時刻を写す。生成の開始 API は入力パラメータを持たない。
 - フェイクの Cost Explorer で、`GetSavingsPlansPurchaseRecommendation` に渡す 4 つの値を固定する。
 - `NextPageToken` を返すフェイクで、2 ページ目を取得して `Recommendations` を連結する。
 - 複数の行を持つ出力で、合計の削減額と削減率が行の値の合計から計算される。

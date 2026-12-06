@@ -68,6 +68,12 @@ func newTestServer(t *testing.T) *Server {
 		reservationRecommendations: func(context.Context, awsinternal.ReservationRecommendationQuery) (awsinternal.ReservationRecommendationSummary, error) {
 			return awsinternal.ReservationRecommendationSummary{}, errors.New("reservation recommendations is not configured in newTestServer")
 		},
+		savingsPlansRecommendations: func(context.Context, awsinternal.SavingsPlansRecommendationQuery) (awsinternal.SavingsPlansRecommendationSummary, error) {
+			return awsinternal.SavingsPlansRecommendationSummary{}, errors.New("savings plans recommendations is not configured in newTestServer")
+		},
+		startSavingsPlansRecommendation: func(context.Context, awsinternal.SavingsPlansRecommendationQuery) (awsinternal.SavingsPlansRecommendationGeneration, error) {
+			return awsinternal.SavingsPlansRecommendationGeneration{}, errors.New("start savings plans recommendation is not configured in newTestServer")
+		},
 		// セッション系も NewServer と同様に初期化する。実 AWS へ接続する既定の実装ではなく、
 		// 呼ばれたらエラーを返すダミーにする (セッションのテストは newSessionTestServer で
 		// 差し替えること)。
