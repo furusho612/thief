@@ -5,12 +5,14 @@ import {
   latestCoveragePercentage,
   latestUtilizationPercentage,
   reservationExpiry,
+  reservationUtilizationChart,
   savingsPlansUtilizationChart,
   savingsPlanUtilizationByArn,
   utilizationSeries,
 } from './reservationAggregate';
 import type {
   ReservationCoverageRow,
+  ReservationUtilizationDetailRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
   SavingsPlanRow,
@@ -69,6 +71,25 @@ function savingsPlansUtilizationDetail(
     usedCommitment: 90,
     unusedCommitment: 10,
     netSavings: 20,
+    ...overrides,
+  };
+}
+
+function reservationUtilizationDetail(
+  overrides: Partial<ReservationUtilizationDetailRow> = {},
+): ReservationUtilizationDetailRow {
+  return {
+    subscriptionId: 's16',
+    instanceType: 'm5.large',
+    count: 2,
+    scope: 'Region',
+    platform: 'Linux/UNIX',
+    startTime: '2026-01-01T00:00:00Z',
+    endTime: '2027-01-01T00:00:00Z',
+    utilizationPercentage: 90,
+    purchasedHours: 100,
+    totalActualHours: 90,
+    unusedHours: 10,
     ...overrides,
   };
 }
@@ -234,6 +255,75 @@ describe('savingsPlansUtilizationChart', () => {
     );
 
     expect(chart.categories).toEqual(['Compute #1']);
+  });
+});
+
+describe('reservationUtilizationChart', () => {
+  it('行の順に、インスタンスタイプと連番をラベルにし、Used と Unused を積み上げる', () => {
+    const first = reservationUtilizationDetail({
+      subscriptionId: 's16',
+      instanceType: 'm5.large',
+      utilizationPercentage: 90,
+    });
+    const second = reservationUtilizationDetail({
+      subscriptionId: 's17',
+      instanceType: 'c5.xlarge',
+      utilizationPercentage: 80,
+    });
+
+    const chart = reservationUtilizationChart([first, second]);
+
+    expect(chart).toEqual({
+      categories: ['m5.large #1', 'c5.xlarge #2'],
+      used: [90, 80],
+      unused: [10, 20],
+    });
+  });
+
+  it('同じインスタンスタイプの RI にも連番を付ける', () => {
+    const first = reservationUtilizationDetail({
+      subscriptionId: 's16',
+      utilizationPercentage: 60,
+    });
+    const second = reservationUtilizationDetail({
+      subscriptionId: 's17',
+      utilizationPercentage: 70,
+    });
+
+    const chart = reservationUtilizationChart([first, second]);
+
+    expect(chart.categories).toEqual(['m5.large #1', 'm5.large #2']);
+  });
+
+  it('使用率が 120 のとき Used を 100 に丸め、Unused を 0 にする', () => {
+    const chart = reservationUtilizationChart([
+      reservationUtilizationDetail({ utilizationPercentage: 120 }),
+    ]);
+
+    expect(chart.used).toEqual([100]);
+    expect(chart.unused).toEqual([0]);
+  });
+
+  it('使用率が 100 のとき Used を 100、Unused を 0 にする', () => {
+    const chart = reservationUtilizationChart([
+      reservationUtilizationDetail({ utilizationPercentage: 100 }),
+    ]);
+
+    expect(chart.used).toEqual([100]);
+    expect(chart.unused).toEqual([0]);
+  });
+
+  it('使用率が 0 のとき Used を 0、Unused を 100 にする', () => {
+    const chart = reservationUtilizationChart([
+      reservationUtilizationDetail({ utilizationPercentage: 0 }),
+    ]);
+
+    expect(chart.used).toEqual([0]);
+    expect(chart.unused).toEqual([100]);
+  });
+
+  it('行が空のときは空の配列を返す', () => {
+    expect(reservationUtilizationChart([])).toEqual({ categories: [], used: [], unused: [] });
   });
 });
 

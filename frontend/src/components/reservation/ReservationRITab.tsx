@@ -1,14 +1,16 @@
 // Reservations ビューの RI 部分。選んだサービスのサマリー、カバレッジと使用率の推移、
-// 購入済み RI の一覧、購入推奨を表示する。
+// 購入済み RI ごとの使用率、購入済み RI の一覧、購入推奨を表示する。
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReservationRecommendationQueryOptions } from '../../api/endpoints';
 import { ErrorBanner } from '../ErrorBanner';
 import { Stat } from '../primitives';
 import { TimeseriesChart } from '../charts/TimeseriesChart';
+import { ReservationUtilizationChart } from '../charts/ReservationUtilizationChart';
 import {
   coverageSeries,
   latestCoveragePercentage,
   latestUtilizationPercentage,
+  reservationUtilizationChart,
   utilizationSeries,
 } from '../../lib/reservationAggregate';
 import {
@@ -43,6 +45,7 @@ export interface ReservationRITabProps {
 const RESERVED_INSTANCE_HEADERS = ['Type', 'Count', 'State', 'Start', 'Expiry', 'Payment'];
 
 const UTILIZATION_DETAIL_HEADERS = [
+  '#',
   'Subscription ID',
   'Type',
   'Count',
@@ -75,7 +78,8 @@ function reservedInstanceRows(rows: ReservedInstanceRow[]): string[][] {
 }
 
 function utilizationDetailRows(rows: ReservationUtilizationDetailRow[]): string[][] {
-  return rows.map((row) => [
+  return rows.map((row, index) => [
+    `#${index + 1}`,
     row.subscriptionId,
     row.instanceType,
     String(row.count),
@@ -180,6 +184,7 @@ export function ReservationRITab({
   const chartSeries = [coverageSeries(coverage), utilizationSeries(utilization)].filter(
     (series) => series.points.length > 0,
   );
+  const utilizationChart = reservationUtilizationChart(utilizationDetails);
 
   return (
     <>
@@ -208,6 +213,16 @@ export function ReservationRITab({
         rows={reservedInstanceRows(reservedInstances)}
         emptyText="No reserved instances"
       />
+
+      <div className="reservation-section">
+        <div className="reservation-section-title">Utilization by Reserved Instance</div>
+        <ReservationUtilizationChart
+          categories={utilizationChart.categories}
+          used={utilizationChart.used}
+          unused={utilizationChart.unused}
+          height={240}
+        />
+      </div>
 
       <ReservationTable
         title="RI utilization by subscription"

@@ -20,7 +20,7 @@ export const CHART_SPLIT_LINE: Record<'dark' | 'light', string> = {
   light: '#e4e4e8',
 };
 
-// UTILIZATION_COLORS は Savings Plans の使用率の棒の色。Used は緑、Unused はグレーで、
+// UTILIZATION_COLORS は RI と Savings Plans の使用率の棒の色。Used は緑、Unused はグレーで、
 // どちらも背景に対して 3:1 以上のコントラストを持つ。
 export const UTILIZATION_COLORS: Record<'dark' | 'light', { used: string; unused: string }> = {
   dark: { used: '#58c184', unused: '#6b7280' },

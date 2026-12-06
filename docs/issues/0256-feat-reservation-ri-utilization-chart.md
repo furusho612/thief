@@ -30,8 +30,9 @@ x 軸はインスタンスタイプと連番、y 軸は 0 から 100% とする�
 - グラフのデータ型 `SavingsPlansUtilizationChartData` は Savings Plans 専用の名前のため、`UtilizationChartData` にリネームして RI と Savings Plans で共有する。
 - 使用率は 0 から 100 に丸める。Savings Plans のグラフと同じ扱いにする。
 - 棒のラベルはインスタンスタイプと連番を組み合わせる。Subscription ID は長く、x 軸では読めないためである。同じインスタンスタイプの RI が複数あっても、連番で区別できるようにする。
-- 購入済み RI の一覧のインスタンスタイプの列にも同じ連番を付け、グラフと一覧を対応させる。
-- 使用率の詳細の行は、backend が Subscription ID 単位で返すすべての行を使う。詳細にしか無い Subscription ID は無い。
+- 購入済み RI の一覧のインスタンスタイプの列には連番を付けない。一覧は `DescribeReservedInstances` の順で、使用率の詳細は `GetReservationUtilization` の順のため、番号が対応しない。
+- 使用率の表 (`RI utilization by subscription`) の先頭に `#` の列を追加し、グラフのカテゴリと同じ 1 始まりの連番を付ける。表とグラフは同じ `utilizationDetails` を順に使うため、番号が対応する。
+- 使用率の詳細の行は、backend が Subscription ID 単位で返すすべての行を使う。使用率の詳細は対象期間の使用実績を表すため、購入済みの一覧に無い Subscription ID もグラフに含める。
 
 ## 関連
 
@@ -46,6 +47,7 @@ x 軸はインスタンスタイプと連番、y 軸は 0 から 100% とする�
 - [ ] y 軸が 0 から 100% になる。
 - [ ] データが無いとき `No data` を表示する。
 - [ ] 既存のカバレッジと使用率の時系列グラフが残る。
+- [ ] `RI utilization by subscription` の表に、グラフの連番と同じ番号の列を付け、グラフと表を対応させる。
 - [ ] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
 - [ ] `mise run check` が成功する。
 
@@ -80,7 +82,7 @@ const utilizationChart = reservationUtilizationChart(utilizationDetails);
 見出しは `Utilization by Reserved Instance` とする。
 `ReservationUtilizationChart` に `categories`、`used`、`unused`、`height={240}` を渡す。
 
-購入済み RI の一覧のインスタンスタイプの列に、グラフのカテゴリと同じ 1 始まりの連番 (`#1` など) を付ける。
+`RI utilization by subscription` の表の先頭に `#` の列を追加し、`utilizationDetails` の index に 1 を足した連番を付ける。グラフのカテゴリと同じ番号になる。購入済み RI の一覧は連番を付けない。
 
 ### 文書
 
@@ -98,4 +100,4 @@ const utilizationChart = reservationUtilizationChart(utilizationDetails);
   - 同じインスタンスタイプの 2 行で、カテゴリに `#1` と `#2` が付く。
   - 使用率が 120 のとき Used が 100、Unused が 0 になる。
   - 行が空のとき、空の配列を返す。
-- `frontend/src/views/ReservationPanel.test.tsx` で、RI タブに `Utilization by Reserved Instance` の見出しとグラフが表示されることを確認する。`ReservationUtilizationChart` の props に、RI のインスタンスタイプと連番が入ることを固定する。購入済み RI の一覧のインスタンスタイプの列に `#1` が付くことも確認する。
+- `frontend/src/views/ReservationPanel.test.tsx` で、RI タブに `Utilization by Reserved Instance` の見出しとグラフが表示されることを確認する。`ReservationUtilizationChart` の props に、RI のインスタンスタイプと連番が入ることを固定する。`RI utilization by subscription` の表の先頭に `#1` が付き、グラフの連番と一致することも確認する。

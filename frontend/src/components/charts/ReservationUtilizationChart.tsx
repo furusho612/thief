@@ -1,6 +1,7 @@
-// Savings Plans の使用率の積み上げ棒グラフ。echarts-for-react の ReactECharts をラップする。
-// 1 本の棒を Used と Unused で 100% に積む。データ整形 (SavingsPlanRow[] -> categories/used/unused)
-// は lib/reservationAggregate.ts の純関数が担い、このコンポーネントは描画だけを行う。
+// RI と Savings Plans の使用率の積み上げ棒グラフ。echarts-for-react の ReactECharts を
+// ラップする。1 本の棒を Used と Unused で 100% に積む。データ整形は
+// lib/reservationAggregate.ts の reservationUtilizationChart と
+// savingsPlansUtilizationChart が担い、このコンポーネントは描画だけを行う。
 import ReactECharts from 'echarts-for-react';
 import { useTweaks } from '../../hooks/useTweaks';
 import { formatReservationPercent } from '../../lib/reservationFormat';

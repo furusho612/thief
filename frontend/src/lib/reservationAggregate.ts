@@ -1,6 +1,7 @@
 // Reservations ビューの集計。コンポーネントはここで作った値の描画だけを担う。
 import type {
   ReservationCoverageRow,
+  ReservationUtilizationDetailRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
   SavingsPlanRow,
@@ -70,13 +71,15 @@ export function savingsPlanUtilizationByArn(
   return byArn;
 }
 
-// ラベルの連番は、購入済みの一覧での index (1 始まり) をそのまま使う。グラフと一覧で
-// 同じ番号を付け、行と棒を対応させる。
+// 名前と 1 始まりの連番を空白でつないだラベルを作る。
 function numberedLabel(name: string, sequence: number): string {
   return `${name} #${sequence}`;
 }
 
-/** 購入済みの Savings Plans の index (1 始まり) を付けた、一覧の種類の列のラベル。 */
+/**
+ * 購入済みの Savings Plans の index (1 始まり) を付けた、一覧の種類の列のラベル。
+ * 一覧とグラフで同じ番号を付け、行と棒を対応させる。
+ */
 export function planTypeLabel(plan: SavingsPlanRow, sequence: number): string {
   return numberedLabel(plan.type, sequence);
 }
@@ -88,11 +91,37 @@ function planCategory(plan: SavingsPlanRow, sequence: number): string {
   return numberedLabel(name, sequence);
 }
 
-/** Savings Plans の積み上げ棒グラフの入力。カテゴリと、棒ごとの使用済み・未使用の割合 (%)。 */
-export interface SavingsPlansUtilizationChartData {
+/** 使用率の積み上げ棒グラフの入力。カテゴリと、棒ごとの使用済み・未使用の割合 (%)。 */
+export interface UtilizationChartData {
   categories: string[];
   used: number[];
   unused: number[];
+}
+
+// 共通ヘルパーへ渡す、棒 1 本分のラベルと使用率。
+type UtilizationEntry = {
+  label: string;
+  utilizationPercentage: number;
+};
+
+// 使用率は 0 から 100 に丸める。棒の合計が 100% になるよう、Used と Unused の組で返す。
+function utilizationPair(utilizationPercentage: number): { used: number; unused: number } {
+  const used = Math.min(100, Math.max(0, utilizationPercentage));
+  return { used, unused: 100 - used };
+}
+
+// 棒 1 本分のエントリを、カテゴリと Used / Unused の配列へ詰め替える。
+function utilizationChartData(entries: readonly UtilizationEntry[]): UtilizationChartData {
+  const categories: string[] = [];
+  const used: number[] = [];
+  const unused: number[] = [];
+  for (const entry of entries) {
+    const pair = utilizationPair(entry.utilizationPercentage);
+    categories.push(entry.label);
+    used.push(pair.used);
+    unused.push(pair.unused);
+  }
+  return { categories, used, unused };
 }
 
 /**
@@ -102,19 +131,32 @@ export interface SavingsPlansUtilizationChartData {
 export function savingsPlansUtilizationChart(
   plans: readonly SavingsPlanRow[],
   utilizationByArn: ReadonlyMap<string, SavingsPlansUtilizationDetailRow>,
-): SavingsPlansUtilizationChartData {
-  const categories: string[] = [];
-  const used: number[] = [];
-  const unused: number[] = [];
+): UtilizationChartData {
+  const entries: UtilizationEntry[] = [];
   for (const [index, plan] of plans.entries()) {
     const detail = utilizationByArn.get(plan.arn);
     if (detail === undefined) continue;
-    const usedPercentage = Math.min(100, Math.max(0, detail.utilizationPercentage));
-    categories.push(planCategory(plan, index + 1));
-    used.push(usedPercentage);
-    unused.push(100 - usedPercentage);
+    entries.push({
+      label: planCategory(plan, index + 1),
+      utilizationPercentage: detail.utilizationPercentage,
+    });
   }
-  return { categories, used, unused };
+  return utilizationChartData(entries);
+}
+
+/**
+ * Subscription ID 単位の使用率の詳細 (`rows`) を入力とする、RI の積み上げ棒グラフの
+ * データ。カテゴリはインスタンスタイプと、1 始まりの連番を空白でつないだ文字列。
+ */
+export function reservationUtilizationChart(
+  rows: readonly ReservationUtilizationDetailRow[],
+): UtilizationChartData {
+  return utilizationChartData(
+    rows.map((row, index) => ({
+      label: numberedLabel(row.instanceType, index + 1),
+      utilizationPercentage: row.utilizationPercentage,
+    })),
+  );
 }
 
 // 期限は API が返す終了日を優先する。EC2 は終了日を返すが、RDS、ElastiCache、

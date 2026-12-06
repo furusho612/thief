@@ -8,6 +8,8 @@
 // - Savings Plans は独立したタブに表示し、RI のタブとは排他的に切り替わる。
 // - Savings Plans のタブでは RI の取得と購入推奨を取得せず、RI のタブでは Savings Plans を取得しない。
 // - RI のタブに、Subscription ID 単位の使用率の表が表示される。
+// - RI のタブに、購入済みごとの使用率の積み上げ棒グラフが表示される。
+// - RI のタブの使用率の表の先頭の # 列が、グラフの連番と一致する。
 // - Savings Plans の購入済み一覧に、使用率の列が表示される。
 // - Savings Plans タブに、購入済みごとの使用率の積み上げ棒グラフが表示される。
 // - RI の購入推奨に、推奨する購入数、推定月額コスト、推定月額の削減額が表示される。
@@ -139,6 +141,39 @@ const EC2_RESERVATION = reservationRaw('ec2', {
       fixed_price: 1200,
       usage_price: 0,
       currency: 'USD',
+    },
+  ],
+});
+
+// 同じインスタンスタイプの使用率の詳細が 2 行ある場合。グラフの連番と表の # が同じ順に
+// なることを固定するために使う。
+const EC2_RESERVATION_SAME_TYPE = reservationRaw('ec2', {
+  utilization_details: [
+    {
+      subscription_id: 's16',
+      instance_type: 'm5.large',
+      count: 1,
+      scope: 'Region',
+      platform: 'Linux/UNIX',
+      start_time: '2026-01-01T00:00:00Z',
+      end_time: '2027-01-01T00:00:00Z',
+      utilization_percentage: 80,
+      purchased_hours: 100,
+      total_actual_hours: 80,
+      unused_hours: 20,
+    },
+    {
+      subscription_id: 's17',
+      instance_type: 'm5.large',
+      count: 1,
+      scope: 'Region',
+      platform: 'Linux/UNIX',
+      start_time: '2026-01-01T00:00:00Z',
+      end_time: '2027-01-01T00:00:00Z',
+      utilization_percentage: 70,
+      purchased_hours: 100,
+      total_actual_hours: 70,
+      unused_hours: 30,
     },
   ],
 });
@@ -519,6 +554,7 @@ describe('ReservationPanel', () => {
         .getAllByRole('columnheader')
         .map((element) => element.textContent),
     ).toEqual([
+      '#',
       'Subscription ID',
       'Type',
       'Count',
@@ -537,6 +573,7 @@ describe('ReservationPanel', () => {
         .getAllByRole('cell')
         .map((element) => element.textContent),
     ).toEqual([
+      '#1',
       's16',
       'm5.large',
       '2',
@@ -548,6 +585,56 @@ describe('ReservationPanel', () => {
       '100.00',
       '92.50',
       '7.50',
+    ]);
+  });
+
+  it('RI タブに、購入済みごとの使用率の積み上げ棒グラフを表示し、使用率の表の番号と一致させる', async () => {
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByText('s16')).toBeInTheDocument());
+    expect(screen.getByText('Utilization by Reserved Instance')).toBeInTheDocument();
+
+    const chart = screen.getByTestId('utilization-chart-stub');
+    // 使用率の詳細の全行を使い、カテゴリはインスタンスタイプと連番にする。
+    const categories = JSON.parse(chart.getAttribute('data-categories') ?? '[]') as string[];
+    expect(categories).toEqual(['m5.large #1']);
+    expect(JSON.parse(chart.getAttribute('data-used') ?? '[]')).toEqual([92.5]);
+    expect(JSON.parse(chart.getAttribute('data-unused') ?? '[]')).toEqual([7.5]);
+
+    // 使用率の表の先頭の # 列は、グラフのカテゴリの連番と同じ RI を指す。
+    const utilization = tableByTitle('RI utilization by subscription');
+    expect(within(rowWithCell(utilization, 's16')).getAllByRole('cell')[0].textContent).toBe('#1');
+
+    // 購入済み RI の一覧は使用率の詳細とは別の配列なので、インスタンスタイプに連番を付けない。
+    const purchased = tableByTitle('Purchased reserved instances');
+    expect(within(rowWithCell(purchased, 'm5.large')).getAllByRole('cell')[0].textContent).toBe(
+      'm5.large',
+    );
+    expect(within(purchased).queryByText('m5.large #1')).not.toBeInTheDocument();
+  });
+
+  it('同じインスタンスタイプの使用率の詳細が 2 行あるとき、グラフの連番と表の # が同じ順になる', async () => {
+    vi.mocked(endpoints.getReservations).mockResolvedValue(EC2_RESERVATION_SAME_TYPE);
+    renderPanel();
+
+    await waitFor(() => expect(screen.getByText('s16')).toBeInTheDocument());
+
+    const chart = screen.getByTestId('utilization-chart-stub');
+    expect(JSON.parse(chart.getAttribute('data-categories') ?? '[]')).toEqual([
+      'm5.large #1',
+      'm5.large #2',
+    ]);
+    expect(JSON.parse(chart.getAttribute('data-used') ?? '[]')).toEqual([80, 70]);
+
+    const table = tableByTitle('RI utilization by subscription');
+    const dataRows = within(table).getAllByRole('row').slice(1);
+    expect(dataRows.map((row) => within(row).getAllByRole('cell')[0].textContent)).toEqual([
+      '#1',
+      '#2',
+    ]);
+    expect(dataRows.map((row) => within(row).getAllByRole('cell')[1].textContent)).toEqual([
+      's16',
+      's17',
     ]);
   });
 
