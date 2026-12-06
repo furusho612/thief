@@ -1,6 +1,7 @@
 # RI と Savings Plans のカバレッジと使用率を取得する API を追加する
 
 - Created: 2026-12-06
+- Completed: 2026-12-06
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-coverage
 
@@ -45,17 +46,17 @@ API は 2 本を追加する。
 
 ## 完了条件
 
-- [ ] FR-33 の受入基準「`Reservations` を開くと、EC2 の購入済み RI の件数、カバレッジ率、使用率が表示される」のうち、EC2 のカバレッジ率と使用率を取得できる。画面は後続の issue で作る。
-- [ ] FR-33 の受入基準「サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる」のうち、EC2、RDS、ElastiCache、OpenSearch の 4 サービスそれぞれのカバレッジと使用率を取得できる。画面は後続の issue で作る。
-- [ ] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」のうち、Savings Plans の全体の使用率とサービス別のカバレッジを取得できる。画面は後続の issue で作る。
-- [ ] パーセント記号を含む率と含まない率の両方を、同じ数値に変換する。
-- [ ] 取得結果が空のとき、`ReservationSummary` の `coverage`、`utilization`、`reserved_instances` と `SavingsPlansSummary` の `coverage`、`savings_plans` が `null` ではなく空配列になり、`SavingsPlansSummary` の `utilization` がゼロ値のオブジェクトになる。
-- [ ] Savings Plans のサービス別カバレッジが、`NextToken` を辿って全ページを取得する。
-- [ ] `reservations` の `service` が `ec2`、`rds`、`elasticache`、`opensearch` 以外のとき、400 `BAD_REQUEST` を返す。
-- [ ] SSO のトークンが期限切れのとき、両方のエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
-- [ ] 同じ条件の 2 回目の取得がキャッシュから返り、Refresh の破棄の対象から外れる。
-- [ ] backend の 8 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
-- [ ] `mise run check` が成功する。
+- [x] FR-33 の受入基準「`Reservations` を開くと、EC2 の購入済み RI の件数、カバレッジ率、使用率が表示される」のうち、EC2 のカバレッジ率と使用率を取得できる。画面は後続の issue で作る。
+- [x] FR-33 の受入基準「サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる」のうち、EC2、RDS、ElastiCache、OpenSearch の 4 サービスそれぞれのカバレッジと使用率を取得できる。画面は後続の issue で作る。
+- [x] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」のうち、Savings Plans の全体の使用率とサービス別のカバレッジを取得できる。画面は後続の issue で作る。
+- [x] パーセント記号を含む率と含まない率の両方を、同じ数値に変換する。
+- [x] 取得結果が空のとき、`ReservationSummary` の `coverage`、`utilization`、`reserved_instances` と `SavingsPlansSummary` の `coverage`、`savings_plans` が `null` ではなく空配列になり、`SavingsPlansSummary` の `utilization` がゼロ値のオブジェクトになる。
+- [x] Savings Plans のサービス別カバレッジが、`NextToken` を辿って全ページを取得する。
+- [x] `reservations` の `service` が `ec2`、`rds`、`elasticache`、`opensearch` 以外のとき、400 `BAD_REQUEST` を返す。
+- [x] SSO のトークンが期限切れのとき、両方のエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
+- [x] 同じ条件の 2 回目の取得がキャッシュから返り、Refresh の破棄の対象から外れる。
+- [x] backend の 8 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
