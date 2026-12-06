@@ -1016,6 +1016,96 @@ export interface ForecastRow {
 }
 
 // ============================================================
+// RI / Savings Plans (Reservations ビュー)
+// ============================================================
+export interface ReservationSummaryRaw {
+  start_time: string;
+  end_time: string;
+  service: string;
+  coverage: ReservationCoverageResourceRaw[];
+  utilization: ReservationUtilizationResourceRaw[];
+  reserved_instances: ReservedInstanceResourceRaw[];
+}
+
+export interface ReservationCoverageResourceRaw {
+  time_period: string;
+  coverage_hours_percentage: number;
+  on_demand_hours: number;
+  reserved_hours: number;
+  total_running_hours: number;
+  on_demand_cost: number;
+}
+
+export interface ReservationUtilizationResourceRaw {
+  time_period: string;
+  utilization_percentage: number;
+  purchased_hours: number;
+  total_actual_hours: number;
+  unused_hours: number;
+  net_ri_savings: number;
+}
+
+export interface ReservedInstanceResourceRaw {
+  id: string;
+  instance_type: string;
+  count: number;
+  state: string;
+  offering_type: string;
+  scope: string;
+  platform: string;
+  multi_az: boolean;
+  start_time: string;
+  end_time: string;
+  duration_seconds: number;
+  fixed_price: number;
+  usage_price: number;
+  currency: string;
+}
+
+export interface SavingsPlansSummaryRaw {
+  start_time: string;
+  end_time: string;
+  coverage: SavingsPlansCoverageResourceRaw[];
+  utilization: SavingsPlansUtilizationResourceRaw;
+  savings_plans: SavingsPlanResourceRaw[];
+}
+
+export interface SavingsPlansCoverageResourceRaw {
+  service: string;
+  time_period: string;
+  coverage_percentage: number;
+  spend_covered_by_savings_plans: number;
+  on_demand_cost: number;
+  total_cost: number;
+}
+
+export interface SavingsPlansUtilizationResourceRaw {
+  utilization_percentage: number;
+  total_commitment: number;
+  used_commitment: number;
+  unused_commitment: number;
+  net_savings: number;
+}
+
+export interface SavingsPlanResourceRaw {
+  id: string;
+  arn: string;
+  type: string;
+  state: string;
+  commitment: number;
+  currency: string;
+  payment_option: string;
+  term_seconds: number;
+  start_time: string;
+  end_time: string;
+  region: string;
+  ec2_instance_family: string;
+  upfront_payment: number;
+  recurring_payment: number;
+  description: string;
+}
+
+// ============================================================
 // CloudFormation
 // ============================================================
 export interface CFNStackRaw {

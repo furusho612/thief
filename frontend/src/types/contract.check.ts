@@ -32,6 +32,14 @@ import type {
   CWLogEventPageRaw,
   CostRaw,
   ForecastRaw,
+  ReservationSummaryRaw,
+  ReservationCoverageResourceRaw,
+  ReservationUtilizationResourceRaw,
+  ReservedInstanceResourceRaw,
+  SavingsPlansSummaryRaw,
+  SavingsPlansCoverageResourceRaw,
+  SavingsPlansUtilizationResourceRaw,
+  SavingsPlanResourceRaw,
   DynamoRaw,
   DynamoKeyAttributeRaw,
   DynamoIndexSchemaRaw,
@@ -114,6 +122,14 @@ import cwLogEvent from './__contract__/LogEventInfo.json';
 import cwLogEventPage from './__contract__/LogEventPage.json';
 import cost from './__contract__/CostResource.json';
 import forecast from './__contract__/ForecastResource.json';
+import reservationSummary from './__contract__/ReservationSummary.json';
+import reservationCoverageResource from './__contract__/ReservationCoverageResource.json';
+import reservationUtilizationResource from './__contract__/ReservationUtilizationResource.json';
+import reservedInstanceResource from './__contract__/ReservedInstanceResource.json';
+import savingsPlansSummary from './__contract__/SavingsPlansSummary.json';
+import savingsPlansCoverageResource from './__contract__/SavingsPlansCoverageResource.json';
+import savingsPlansUtilizationResource from './__contract__/SavingsPlansUtilizationResource.json';
+import savingsPlanResource from './__contract__/SavingsPlanResource.json';
 import dynamo from './__contract__/DynamoResource.json';
 import dynamoKeyAttribute from './__contract__/DynamoKeyAttribute.json';
 import dynamoIndexSchema from './__contract__/DynamoIndexSchema.json';
@@ -217,7 +233,7 @@ type Expect<T extends true> = T;
 type PriceRateRawWidened = Omit<PriceRateRaw, 'model'> & { model: string };
 type PriceTableRawWidened = Omit<PriceTableRaw, 'rates'> & { rates: PriceRateRawWidened[] };
 
-// 契約対象 68 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
+// 契約対象 76 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
 export type ContractChecks = [
   Expect<Contract<typeof apigw, APIGWRaw>>,
   Expect<Contract<typeof athenaCatalog, AthenaCatalogRaw>>,
@@ -241,6 +257,14 @@ export type ContractChecks = [
   Expect<Contract<typeof cwLogEventPage, CWLogEventPageRaw>>,
   Expect<Contract<typeof cost, CostRaw>>,
   Expect<Contract<typeof forecast, ForecastRaw>>,
+  Expect<Contract<typeof reservationSummary, ReservationSummaryRaw>>,
+  Expect<Contract<typeof reservationCoverageResource, ReservationCoverageResourceRaw>>,
+  Expect<Contract<typeof reservationUtilizationResource, ReservationUtilizationResourceRaw>>,
+  Expect<Contract<typeof reservedInstanceResource, ReservedInstanceResourceRaw>>,
+  Expect<Contract<typeof savingsPlansSummary, SavingsPlansSummaryRaw>>,
+  Expect<Contract<typeof savingsPlansCoverageResource, SavingsPlansCoverageResourceRaw>>,
+  Expect<Contract<typeof savingsPlansUtilizationResource, SavingsPlansUtilizationResourceRaw>>,
+  Expect<Contract<typeof savingsPlanResource, SavingsPlanResourceRaw>>,
   Expect<Contract<typeof dynamo, DynamoRaw>>,
   Expect<Contract<typeof dynamoKeyAttribute, DynamoKeyAttributeRaw>>,
   Expect<Contract<typeof dynamoIndexSchema, DynamoIndexSchemaRaw>>,

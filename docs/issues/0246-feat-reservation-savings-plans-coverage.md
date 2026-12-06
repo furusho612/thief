@@ -21,7 +21,7 @@ PRD の FR-33 は、AWS ビューの `Reservations` に、RI と Savings Plans �
 
 - `GetReservationCoverage`: サービスを指定して RI のカバレッジを日次または月次で取得する。
 - `GetReservationUtilization`: サービスを指定して RI の使用率を日次または月次で取得する。
-- `GetSavingsPlansCoverage`: `SERVICE` でグループ化して Savings Plans のサービス別カバレッジを取得する。
+- `GetSavingsPlansCoverage`: `SERVICE` でグループ化して Savings Plans のサービス別カバレッジを取得する。`MaxResults` の既定は 20 のため、`NextToken` が空になるまで全ページを取得する。
 - `GetSavingsPlansUtilization`: Savings Plans の全体の使用率を取得する。この API はサービス別のグループ化に対応しない。
 
 API は 2 本を追加する。
@@ -33,8 +33,15 @@ API は 2 本を追加する。
 - Cost Explorer の操作を既存の `costExplorerAPI` に足さない。足すと、既存の `GetCostAndUsage` の手書きフェイクがすべて新しいメソッドを実装する必要があり、既存テストの変更が取得層の追加に巻き込まれる。4 操作をまとめた `reservationAPI` を別に定義する。
 - 購入済み一覧はこの issue では常に空配列を返す。レスポンスの型と API の形を先に固定し、後続の issue が変換だけを足せるようにする。
 - AWS の金額と率は文字列で返る。率は `40%` のようにパーセント記号を含む場合と含まない場合があるため、末尾の `%` を取り除いて `float64` にする。金額は既存の `costAmount` を使う。
-- 期間は開始日と終了日を両方受け取ったときだけ使い、受け取らないときは直近 30 日とする。終了日は Cost Explorer の仕様で排他であるため、画面で指定した終了日は集計に含まれない。この扱いは既存の Cost Explorer の画面と同じである。
+- 期間は開始日と終了日を両方受け取ったときだけ使い、受け取らないときは直近 30 日とする。既定の終了日は前日とする。Savings Plans の API は終了日に現在日より前の日付を要求するため、既存の Cost Explorer の既定 (前日) に揃える。終了日は Cost Explorer の仕様で排他であるため、画面で指定した終了日は集計に含まれない。この扱いは既存の Cost Explorer の画面と同じである。
+- 引数は `ReservationQuery` にまとめる。`code-style` は引数を 6 個までとし、`profile`、`region`、`service`、`start`、`end`、`granularity` は常に同じ組で渡るためである。
 - サービス名から Cost Explorer の `SERVICE` の値への変換は、`ReservationService` 型のメソッドに置き、API 層では受け付ける値の検証だけを行う。
+
+## 関連
+
+- FR-33。
+- issue 0245 (PRD への要求の追加)。
+- 後続: issue 0247 (購入済み一覧)、issue 0248 (購入推奨)、issue 0249 (画面)。
 
 ## 完了条件
 
@@ -42,7 +49,8 @@ API は 2 本を追加する。
 - [ ] FR-33 の受入基準「サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる」のうち、EC2、RDS、ElastiCache、OpenSearch の 4 サービスそれぞれのカバレッジと使用率を取得できる。画面は後続の issue で作る。
 - [ ] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」のうち、Savings Plans の全体の使用率とサービス別のカバレッジを取得できる。画面は後続の issue で作る。
 - [ ] パーセント記号を含む率と含まない率の両方を、同じ数値に変換する。
-- [ ] 取得結果が空のとき、`coverage`、`utilization`、`reserved_instances`、`savings_plans` が `null` ではなく空配列になる。
+- [ ] 取得結果が空のとき、`ReservationSummary` の `coverage`、`utilization`、`reserved_instances` と `SavingsPlansSummary` の `coverage`、`savings_plans` が `null` ではなく空配列になり、`SavingsPlansSummary` の `utilization` がゼロ値のオブジェクトになる。
+- [ ] Savings Plans のサービス別カバレッジが、`NextToken` を辿って全ページを取得する。
 - [ ] `reservations` の `service` が `ec2`、`rds`、`elasticache`、`opensearch` 以外のとき、400 `BAD_REQUEST` を返す。
 - [ ] SSO のトークンが期限切れのとき、両方のエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
 - [ ] 同じ条件の 2 回目の取得がキャッシュから返り、Refresh の破棄の対象から外れる。
@@ -158,7 +166,16 @@ type SavingsPlanResource struct {
 公開関数は 2 つとする。
 
 ```go
-func GetReservationSummary(ctx context.Context, profile, region, service, start, end, granularity string) (ReservationSummary, error)
+type ReservationQuery struct {
+	Profile     string
+	Region      string
+	Service     ReservationService
+	Start       string
+	End         string
+	Granularity string
+}
+
+func GetReservationSummary(ctx context.Context, q ReservationQuery) (ReservationSummary, error)
 func GetSavingsPlansSummary(ctx context.Context, profile, start, end string) (SavingsPlansSummary, error)
 ```
 
@@ -172,14 +189,14 @@ type reservationAPI interface {
 	GetSavingsPlansUtilization(ctx context.Context, params *costexplorer.GetSavingsPlansUtilizationInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetSavingsPlansUtilizationOutput, error)
 }
 
-func getReservationSummary(ctx context.Context, client reservationAPI, service ReservationService, start, end, granularity string) (ReservationSummary, error)
+func getReservationSummary(ctx context.Context, client reservationAPI, q ReservationQuery) (ReservationSummary, error)
 func getSavingsPlansSummary(ctx context.Context, client reservationAPI, start, end string) (SavingsPlansSummary, error)
 ```
 
 変換は、SDK の出力からリソースのスライスを作る非公開関数に分ける。
 `TimePeriod` は開始日を入れる。
 `SavingsPlansCoverageResource.Service` は、`GetSavingsPlansCoverage` の `Attributes` の唯一の値を使う。GroupBy を `SERVICE` の 1 つだけにするため、値は 1 つである。
-`reservationDateRange(start, end string) (string, string)` は、両方が空でなければそのまま返し、そうでなければ UTC の今日を終了日、30 日前を開始日とする。
+`reservationDateRange(start, end string) (string, string)` は、両方が空でなければそのまま返し、そうでなければ UTC の前日を終了日、30 日前を開始日とする。
 `costPercent(s *string) float64` は、末尾の `%` を除いて `strconv.ParseFloat` し、失敗したら 0 を返す。
 
 ### API 層
@@ -204,6 +221,11 @@ s.mux.HandleFunc("GET /api/aws/profiles/{profile}/savings-plans", s.handleSaving
 ```
 
 `backend/internal/api/handlers_cache.go` の `cacheInvalidateExcluded` に `reservations` と `savings-plans` を追加する。
+
+`backend/internal/api/handlers_cache_test.go` の `wantSegments` を 70 にし、未登録の `dd-dashboard`、`dd-dashboards`、`dd-metrics`、`dd-orgs`、`ecs-timeseries`、`opensearch` を加える。コメントの抽出数を実測に合わせる。
+
+`backend/internal/api/handlers_reservation_test.go` の先頭に `// 対応する要求: FR-33` の module doc を書く。
+`backend/internal/aws/reservation_test.go` の module doc に、Cost Explorer をローカルで再現できないため、入力の組み立てと変換の検証に限りフェイクを使う理由を書く。
 
 ### 型の契約
 
@@ -242,6 +264,8 @@ export function getSavingsPlans(profile: string, startDate: string, endDate: str
 - 4 つの変換関数が、SDK の出力から時間帯、率、金額、時間を正しく写す。複数要素と空の要素の両方を固定する。
 - `reservationDateRange` が、開始日と終了日を渡したときはそのまま返し、渡さないときは 30 日の期間を作る。
 - `getReservationSummary` と `getSavingsPlansSummary` が、フェイクの `reservationAPI` に渡す入力 (SERVICE の値、GroupBy、Granularity、Metrics、TimePeriod) を固定する。出力の変換結果も固定する。
+- `GetSavingsPlansCoverage` が `NextToken` を返すとき、2 ページ目も取得して連結する。最終ページで `NextToken` が nil のときと空文字のときに停止する。
+- `Attributes` が空のカバレッジと、`TimePeriod` が nil のカバレッジを変換し、`Service` と `TimePeriod` が空文字になる。
 - 取得結果が空のとき、スライスが非 nil の空配列になる。
 
 `backend/internal/api/handlers_reservation_test.go` に次を書く。

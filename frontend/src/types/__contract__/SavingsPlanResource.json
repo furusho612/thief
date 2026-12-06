@@ -1,0 +1,17 @@
+{
+  "id": "s1",
+  "arn": "s2",
+  "type": "s3",
+  "state": "s4",
+  "commitment": 5.5,
+  "currency": "s6",
+  "payment_option": "s7",
+  "term_seconds": 8,
+  "start_time": "s9",
+  "end_time": "s10",
+  "region": "s11",
+  "ec2_instance_family": "s12",
+  "upfront_payment": 13.5,
+  "recurring_payment": 14.5,
+  "description": "s15"
+}

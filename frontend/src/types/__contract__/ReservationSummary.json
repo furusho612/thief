@@ -1,0 +1,43 @@
+{
+  "start_time": "s1",
+  "end_time": "s2",
+  "service": "s3",
+  "coverage": [
+    {
+      "time_period": "s4",
+      "coverage_hours_percentage": 5.5,
+      "on_demand_hours": 6.5,
+      "reserved_hours": 7.5,
+      "total_running_hours": 8.5,
+      "on_demand_cost": 9.5
+    }
+  ],
+  "utilization": [
+    {
+      "time_period": "s10",
+      "utilization_percentage": 11.5,
+      "purchased_hours": 12.5,
+      "total_actual_hours": 13.5,
+      "unused_hours": 14.5,
+      "net_ri_savings": 15.5
+    }
+  ],
+  "reserved_instances": [
+    {
+      "id": "s16",
+      "instance_type": "s17",
+      "count": 18,
+      "state": "s19",
+      "offering_type": "s20",
+      "scope": "s21",
+      "platform": "s22",
+      "multi_az": true,
+      "start_time": "s23",
+      "end_time": "s24",
+      "duration_seconds": 25,
+      "fixed_price": 26.5,
+      "usage_price": 27.5,
+      "currency": "s28"
+    }
+  ]
+}

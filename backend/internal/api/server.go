@@ -56,6 +56,11 @@ type Server struct {
 	// 接続せずに差し替えられるよう、関数として持つ。
 	ecsTaskCountSeries func(ctx context.Context, profile, region string, r awsinternal.TimeseriesRange, w awsinternal.TimeseriesWindow) ([]awsinternal.TimeseriesSeries, error)
 
+	// reservationSummary / savingsPlansSummary は RI と Savings Plans の取得関数。
+	// ec2Resources と同じく、テストで実 AWS へ接続せずに差し替えられるよう関数として持つ。
+	reservationSummary  func(ctx context.Context, q awsinternal.ReservationQuery) (awsinternal.ReservationSummary, error)
+	savingsPlansSummary func(ctx context.Context, profile, start, end string) (awsinternal.SavingsPlansSummary, error)
+
 	// startSSMSession / executeECSCommand / openDataChannel / terminateSSMSession は EC2 Session と
 	// ECS Exec のセッションの確立と終了に使う関数。テストで実 AWS へ接続せずに差し替えられるよう、
 	// ec2Resources と同じ形で関数として持つ。
@@ -96,6 +101,8 @@ func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 		s3Objects:           awsinternal.ListS3Objects,
 		gcsObjects:          gcp.ListObjects,
 		ecsTaskCountSeries:  awsinternal.ListECSTaskCountSeries,
+		reservationSummary:  awsinternal.GetReservationSummary,
+		savingsPlansSummary: awsinternal.GetSavingsPlansSummary,
 		startSSMSession:     awsinternal.StartSSMSession,
 		executeECSCommand:   awsinternal.ExecuteECSCommand,
 		openDataChannel:     session.OpenDataChannel,

@@ -22,7 +22,7 @@ type Entry struct {
 	Value any
 }
 
-// Registry は契約対象 68 型の一覧である。docs/issues/closed/0099 の対応表 (62 行) のうち
+// Registry は契約対象 76 型の一覧である。docs/issues/closed/0099 の対応表 (62 行) のうち
 // frontend に Raw の対応を持つ 60 行を転記し、その後に追加した型を加えた。frontend に消費者が無い
 // SSOAccountResource と SSMValueResponse は含めない。
 var Registry = []Entry{
@@ -48,6 +48,14 @@ var Registry = []Entry{
 	{Name: "LogEventPage", Value: aws.LogEventPage{}},
 	{Name: "CostResource", Value: aws.CostResource{}},
 	{Name: "ForecastResource", Value: aws.ForecastResource{}},
+	{Name: "ReservationSummary", Value: aws.ReservationSummary{}},
+	{Name: "ReservationCoverageResource", Value: aws.ReservationCoverageResource{}},
+	{Name: "ReservationUtilizationResource", Value: aws.ReservationUtilizationResource{}},
+	{Name: "ReservedInstanceResource", Value: aws.ReservedInstanceResource{}},
+	{Name: "SavingsPlansSummary", Value: aws.SavingsPlansSummary{}},
+	{Name: "SavingsPlansCoverageResource", Value: aws.SavingsPlansCoverageResource{}},
+	{Name: "SavingsPlansUtilizationResource", Value: aws.SavingsPlansUtilizationResource{}},
+	{Name: "SavingsPlanResource", Value: aws.SavingsPlanResource{}},
 	{Name: "DynamoResource", Value: aws.DynamoResource{}},
 	{Name: "DynamoKeyAttribute", Value: aws.DynamoKeyAttribute{}},
 	{Name: "DynamoIndexSchema", Value: aws.DynamoIndexSchema{}},

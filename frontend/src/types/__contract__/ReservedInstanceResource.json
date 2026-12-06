@@ -1,0 +1,16 @@
+{
+  "id": "s1",
+  "instance_type": "s2",
+  "count": 3,
+  "state": "s4",
+  "offering_type": "s5",
+  "scope": "s6",
+  "platform": "s7",
+  "multi_az": true,
+  "start_time": "s8",
+  "end_time": "s9",
+  "duration_seconds": 10,
+  "fixed_price": 11.5,
+  "usage_price": 12.5,
+  "currency": "s13"
+}

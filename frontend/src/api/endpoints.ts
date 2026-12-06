@@ -19,6 +19,8 @@ import type {
   ELBTargetHealthRaw,
   ForecastRaw,
   PriceTableRaw,
+  ReservationSummaryRaw,
+  SavingsPlansSummaryRaw,
   RDSClusterParameterGroupRaw,
   RDSParameterRaw,
   RegionRaw,
@@ -186,6 +188,49 @@ export function getCostForecast(profile: string, region: string): Promise<Foreca
   return apiGetList<ForecastRaw>(`/api/aws/profiles/${encodeURIComponent(profile)}/cost/forecast`, {
     region,
   });
+}
+
+// ============================================================
+// RI / Savings Plans (Reservations ビュー)
+// ============================================================
+// 1 サービス分のカバレッジ、使用率、購入済み一覧を取得する。startDate/endDate (YYYY-MM-DD) を
+// 両方指定したときだけその期間を使い、指定しなければ backend が直近 30 日を使う。
+// granularity は DAILY / MONTHLY。service は ec2 / rds / elasticache / opensearch。
+export interface ReservationQueryOptions {
+  service: string;
+  startDate: string;
+  endDate: string;
+  granularity: string;
+}
+
+export function getReservations(
+  profile: string,
+  region: string,
+  opts: ReservationQueryOptions,
+): Promise<ReservationSummaryRaw> {
+  return apiGet<ReservationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/reservations`,
+    {
+      region,
+      service: opts.service,
+      start: opts.startDate,
+      end: opts.endDate,
+      granularity: opts.granularity,
+    },
+  );
+}
+
+// Savings Plans の全体の使用率とサービス別のカバレッジを取得する。Cost Explorer は
+// グローバルなサービスのためリージョンは送らない。
+export function getSavingsPlans(
+  profile: string,
+  startDate: string,
+  endDate: string,
+): Promise<SavingsPlansSummaryRaw> {
+  return apiGet<SavingsPlansSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans`,
+    { start: startDate, end: endDate },
+  );
 }
 
 // ============================================================

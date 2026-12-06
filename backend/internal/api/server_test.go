@@ -57,6 +57,14 @@ func newTestServer(t *testing.T) *Server {
 		ecsTaskCountSeries: func(context.Context, string, string, awsinternal.TimeseriesRange, awsinternal.TimeseriesWindow) ([]awsinternal.TimeseriesSeries, error) {
 			return nil, errors.New("ecs task count series is not configured in newTestServer")
 		},
+		// RI と Savings Plans の取得も、実 AWS へ接続する既定の実装ではなく、呼ばれたら
+		// エラーを返すダミーにする (reservation のテストは差し替えること)。
+		reservationSummary: func(context.Context, awsinternal.ReservationQuery) (awsinternal.ReservationSummary, error) {
+			return awsinternal.ReservationSummary{}, errors.New("reservation summary is not configured in newTestServer")
+		},
+		savingsPlansSummary: func(context.Context, string, string, string) (awsinternal.SavingsPlansSummary, error) {
+			return awsinternal.SavingsPlansSummary{}, errors.New("savings plans summary is not configured in newTestServer")
+		},
 		// セッション系も NewServer と同様に初期化する。実 AWS へ接続する既定の実装ではなく、
 		// 呼ばれたらエラーを返すダミーにする (セッションのテストは newSessionTestServer で
 		// 差し替えること)。

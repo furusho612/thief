@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCost } from './endpoints';
+import { getCost, getReservations, getSavingsPlans } from './endpoints';
 
 // fetch に渡された URL を取り出して検証する。buildUrl (client.ts の非公開関数) を
 // 直接呼べないため、実際に組み立てられた URL を fetch の引数から観測する。
@@ -65,5 +65,41 @@ describe('getCost', () => {
     expect(url.searchParams.get('keyword')).toBe('Amazon Elastic Compute Cloud - Compute');
     // 生の空白がクエリ文字列にそのまま現れないこと (URLSearchParams による符号化)
     expect(url.search).not.toContain('Cloud - Compute');
+  });
+});
+
+describe('getReservations', () => {
+  it('パスとクエリパラメータを組み立てる', async () => {
+    const fetchMock = stubFetch();
+
+    await getReservations('test-profile', 'ap-northeast-1', {
+      service: 'rds',
+      startDate: '2026-11-01',
+      endDate: '2026-12-01',
+      granularity: 'MONTHLY',
+    });
+
+    const url = requestedUrl(fetchMock);
+    expect(url.pathname).toBe('/api/aws/profiles/test-profile/reservations');
+    expect(url.searchParams.get('region')).toBe('ap-northeast-1');
+    expect(url.searchParams.get('service')).toBe('rds');
+    expect(url.searchParams.get('start')).toBe('2026-11-01');
+    expect(url.searchParams.get('end')).toBe('2026-12-01');
+    expect(url.searchParams.get('granularity')).toBe('MONTHLY');
+  });
+});
+
+describe('getSavingsPlans', () => {
+  it('パスとクエリパラメータを組み立て、リージョンは送らない', async () => {
+    const fetchMock = stubFetch();
+
+    await getSavingsPlans('test-profile', '2026-11-01', '2026-12-01');
+
+    const url = requestedUrl(fetchMock);
+    expect(url.pathname).toBe('/api/aws/profiles/test-profile/savings-plans');
+    expect(url.searchParams.get('start')).toBe('2026-11-01');
+    expect(url.searchParams.get('end')).toBe('2026-12-01');
+    // Cost Explorer はグローバルなサービスで、backend も受け取らない。
+    expect(url.searchParams.has('region')).toBe(false);
   });
 });

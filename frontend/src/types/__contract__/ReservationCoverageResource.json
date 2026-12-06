@@ -1,0 +1,8 @@
+{
+  "time_period": "s1",
+  "coverage_hours_percentage": 2.5,
+  "on_demand_hours": 3.5,
+  "reserved_hours": 4.5,
+  "total_running_hours": 5.5,
+  "on_demand_cost": 6.5
+}
