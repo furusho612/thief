@@ -1,6 +1,7 @@
 # 購入済みの RI と Savings Plans の一覧を取得する API を追加する
 
 - Created: 2026-12-06
+- Completed: 2026-12-06
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-inventory
 
@@ -50,14 +51,14 @@ Savings Plans はアカウント全体でリージョンに依存しないため
 
 ## 完了条件
 
-- [ ] FR-33 の受入基準「購入済みの RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される」のうち、EC2、RDS、ElastiCache、OpenSearch の購入済み RI を取得できる。画面は後続の issue で作る。
-- [ ] FR-33 の受入基準「EC2 の購入済み RI の期限が、API が返す終了日になる」を満たす。
-- [ ] FR-33 の受入基準「RDS、ElastiCache、OpenSearch の購入済み RI の期限が、開始日と予約期間から算出した日付になる」を満たす。
-- [ ] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」のうち、購入済み Savings Plans を取得できる。画面は後続の issue で作る。
-- [ ] `StartTime` が nil またはゼロ、`Duration` が 0 以下のとき、算出した期限が空文字になる。
-- [ ] 購入済みの一覧が空のとき、`reserved_instances` と `savings_plans` が `null` ではなく空配列になる。
-- [ ] 購入済み一覧の取得が失敗したとき、`ReservationSummary` と `SavingsPlansSummary` の部分的な結果を返さずエラーになる。
-- [ ] `mise run check` が成功する。
+- [x] FR-33 の受入基準「購入済みの RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される」のうち、EC2、RDS、ElastiCache、OpenSearch の購入済み RI を取得できる。画面は後続の issue で作る。
+- [x] FR-33 の受入基準「EC2 の購入済み RI の期限が、API が返す終了日になる」を満たす。
+- [x] FR-33 の受入基準「RDS、ElastiCache、OpenSearch の購入済み RI の期限が、開始日と予約期間から算出した日付になる」を満たす。
+- [x] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」のうち、購入済み Savings Plans を取得できる。画面は後続の issue で作る。
+- [x] `StartTime` が nil またはゼロ、`Duration` が 0 以下のとき、算出した期限が空文字になる。
+- [x] 購入済みの一覧が空のとき、`reserved_instances` と `savings_plans` が `null` ではなく空配列になる。
+- [x] 購入済み一覧の取得が失敗したとき、`ReservationSummary` と `SavingsPlansSummary` の部分的な結果を返さずエラーになる。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
