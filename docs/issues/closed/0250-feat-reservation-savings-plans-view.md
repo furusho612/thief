@@ -1,6 +1,7 @@
 # Reservations ページを追加する
 
 - Created: 2026-12-06
+- Completed: 2026-12-07
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-view
 
@@ -57,23 +58,23 @@ CSS は `styles/features/reservation.css` に `.reservation-` 接頭辞で追加
 
 ## 完了条件
 
-- [ ] FR-33 の受入基準「`Reservations` を開くと、EC2 の購入済み RI の件数、カバレッジ率、使用率が表示される」を満たす。
-- [ ] FR-33 の受入基準「サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる」を満たす。
-- [ ] FR-33 の受入基準「購入済みの RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される」を満たす。
-- [ ] FR-33 の受入基準「EC2 の購入済み RI の期限が、API が返す終了日になる」を満たす。
-- [ ] FR-33 の受入基準「RDS、ElastiCache、OpenSearch の購入済み RI の期限が、開始日と予約期間から算出した日付になる」を満たす。
-- [ ] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」を満たす。
-- [ ] FR-33 の受入基準「RI の購入推奨を開くと、推奨する購入数、推定月額コスト、推定月額の削減額が表示される」を満たす。
-- [ ] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」を満たす。
-- [ ] SSO のトークンが期限切れのとき、画面に再ログインのバナーが表示される。
-- [ ] サイドバーの Cloud Financial Management に `Reservations` が表示され、選ぶと画面が開く。
-- [ ] 画面の初期値とプリセットの終了日が UTC の前日であり、Savings Plans の取得が既定状態で成功する。
-- [ ] Savings Plans の推奨の Reload が `refresh=true` を送る。
-- [ ] 初回表示では Savings Plans の推奨を取得しない。
-- [ ] サービス切替のテストが、カバレッジ、使用率、購入推奨の切替を固定する。
-- [ ] `CHANGES.md` の `## develop` に、利用者向けの変更を `[ADD]` で追記する。
-- [ ] `docs/issues/TODO.md` の RI と Savings Plans の親項目を完了にし、issue 参照を付ける。
-- [ ] `mise run check` が成功する。
+- [x] FR-33 の受入基準「`Reservations` を開くと、EC2 の購入済み RI の件数、カバレッジ率、使用率が表示される」を満たす。
+- [x] FR-33 の受入基準「サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる」を満たす。
+- [x] FR-33 の受入基準「購入済みの RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される」を満たす。
+- [x] FR-33 の受入基準「EC2 の購入済み RI の期限が、API が返す終了日になる」を満たす。
+- [x] FR-33 の受入基準「RDS、ElastiCache、OpenSearch の購入済み RI の期限が、開始日と予約期間から算出した日付になる」を満たす。
+- [x] FR-33 の受入基準「Savings Plans のセクションに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される」を満たす。
+- [x] FR-33 の受入基準「RI の購入推奨を開くと、推奨する購入数、推定月額コスト、推定月額の削減額が表示される」を満たす。
+- [x] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」を満たす。
+- [x] SSO のトークンが期限切れのとき、画面に再ログインのバナーが表示される。
+- [x] サイドバーの Cloud Financial Management に `Reservations` が表示され、選ぶと画面が開く。
+- [x] 画面の初期値とプリセットの終了日が UTC の前日であり、Savings Plans の取得が既定状態で成功する。
+- [x] Savings Plans の推奨の Reload が `refresh=true` を送る。
+- [x] 初回表示では Savings Plans の推奨を取得しない。
+- [x] サービス切替のテストが、カバレッジ、使用率、購入推奨の切替を固定する。
+- [x] `CHANGES.md` の `## develop` に、利用者向けの変更を `[ADD]` で追記する。
+- [x] `docs/issues/TODO.md` の RI と Savings Plans の親項目を完了にし、issue 参照を付ける。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
