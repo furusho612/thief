@@ -134,15 +134,17 @@ describe('getReservationRecommendations', () => {
 });
 
 describe('getSavingsPlansRecommendations', () => {
+  const options = {
+    type: 'COMPUTE_SP',
+    lookback: 'SIXTY_DAYS',
+    term: 'THREE_YEARS',
+    payment: 'ALL_UPFRONT',
+  };
+
   it('パスとクエリパラメータを組み立てる', async () => {
     const fetchMock = stubFetch();
 
-    await getSavingsPlansRecommendations('test-profile', {
-      type: 'COMPUTE_SP',
-      lookback: 'SIXTY_DAYS',
-      term: 'THREE_YEARS',
-      payment: 'ALL_UPFRONT',
-    });
+    await getSavingsPlansRecommendations('test-profile', options);
 
     const url = requestedUrl(fetchMock);
     expect(url.pathname).toBe('/api/aws/profiles/test-profile/savings-plans/recommendations');
@@ -150,8 +152,18 @@ describe('getSavingsPlansRecommendations', () => {
     expect(url.searchParams.get('lookback')).toBe('SIXTY_DAYS');
     expect(url.searchParams.get('term')).toBe('THREE_YEARS');
     expect(url.searchParams.get('payment')).toBe('ALL_UPFRONT');
+    expect(url.searchParams.has('refresh')).toBe(false);
     // Cost Explorer はグローバルなサービスで、backend もリージョンを受け取らない。
     expect(url.searchParams.has('region')).toBe(false);
+  });
+
+  it('refresh を true にすると refresh=true を送る', async () => {
+    const fetchMock = stubFetch();
+
+    await getSavingsPlansRecommendations('test-profile', options, true);
+
+    const url = requestedUrl(fetchMock);
+    expect(url.searchParams.get('refresh')).toBe('true');
   });
 });
 

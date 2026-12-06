@@ -40,9 +40,14 @@ CSS は `styles/features/reservation.css` に `.reservation-` 接頭辞で追加
 - カバレッジと使用率の時系列は、既存の `TimeseriesChart` を使う。値の整形は純関数 `lib/reservationAggregate.ts` に置き、コンポーネントは描画だけを担う。
 - 購入済みの一覧と購入推奨は、行の選択を必要としないため `DataTable` ではなく独自の `table.dt.reservation-table` で描く。
 - Savings Plans はサービスを横断するため、4 サービスの切替とは独立したセクションに置く。Savings Plans のクエリキーにサービスを含めない。
-- Savings Plans の購入推奨は生成が非同期である。生成の開始は mutation で呼び、完了予定時刻を表示する。取得は自動でポーリングせず、利用者が `Reload` を押したときに再取得する。
+- Savings Plans の購入推奨は生成が非同期である。生成の開始は mutation で呼び、完了予定時刻を表示する。取得は自動でポーリングせず、利用者が `Reload` を押したときに `refresh=true` で再取得する。
 - RI の購入推奨は、選んだサービスのタブに連動して取得する。対象期間、予約期間、支払い方式は画面の選択肢から渡す。
 - 画面の固定の文言は英語で書く。期間プリセットは i18n に載せる。Drawer のタブ名と AWS 由来のメッセージを英語にする既存の方針に合わせる。
+- 既定の終了日は UTC の前日とする。Savings Plans の API は終了日に現在日より前の日付を要求する。日付は UTC で扱い、画面の初期値とプリセットの終了日を UTC の前日にし、終了日の入力の上限も UTC の前日にする。
+- Savings Plans の購入推奨は、初回表示では取得しない。生成を要求した後、または Reload を押したときに取得する。Reload は `refresh=true` を付けて backend のキャッシュを破棄してから取得する。
+- 日付範囲の生成とプリセットの適用は、`CostExplorerPanel` と共通の純関数に置く。Savings Plans の前日制約は引数で渡す。
+- 新しく追加する Row 型は `frontend/src/types/reservation.ts`、TanStack Query のフックは `frontend/src/api/reservationQueries.ts` に置く。`types/aws.ts` と `api/queries.ts` は 1000 行を超えているため、追加分を分ける。
+- 画面のコンポーネントは 100 行以内に収める。ツールバー、フィルタ、統計、表、推奨の操作を小さなコンポーネントに分ける。
 
 ## 関連
 
@@ -62,6 +67,10 @@ CSS は `styles/features/reservation.css` に `.reservation-` 接頭辞で追加
 - [ ] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」を満たす。
 - [ ] SSO のトークンが期限切れのとき、画面に再ログインのバナーが表示される。
 - [ ] サイドバーの Cloud Financial Management に `Reservations` が表示され、選ぶと画面が開く。
+- [ ] 画面の初期値とプリセットの終了日が UTC の前日であり、Savings Plans の取得が既定状態で成功する。
+- [ ] Savings Plans の推奨の Reload が `refresh=true` を送る。
+- [ ] 初回表示では Savings Plans の推奨を取得しない。
+- [ ] サービス切替のテストが、カバレッジ、使用率、購入推奨の切替を固定する。
 - [ ] `CHANGES.md` の `## develop` に、利用者向けの変更を `[ADD]` で追記する。
 - [ ] `docs/issues/TODO.md` の RI と Savings Plans の親項目を完了にし、issue 参照を付ける。
 - [ ] `mise run check` が成功する。
@@ -70,7 +79,8 @@ CSS は `styles/features/reservation.css` に `.reservation-` 接頭辞で追加
 
 ### 型と正規化
 
-`frontend/src/types/aws.ts` に、Raw 型に対応する Row 型を追加する。
+`frontend/src/types/reservation.ts` に、Raw 型に対応する Row 型を追加する。
+`frontend/src/types/aws.ts` は 1000 行を超えているため、追加分は専用ファイルに置く。
 
 ```ts
 export interface ReservationSummaryRow {
@@ -243,13 +253,14 @@ export function utilizationSeries(rows: ReservationUtilizationRow[]): Timeseries
 
 ### API フック
 
-`frontend/src/api/queries.ts` に次のフックを追加する。
+`frontend/src/api/reservationQueries.ts` に次のフックを追加する。
+`frontend/src/api/queries.ts` は 1000 行を超えているため、追加分は専用ファイルに置く。
 
 ```ts
 export function useReservations(profile: string, region: string, opts: ReservationQueryOptions)
 export function useSavingsPlans(profile: string, startDate: string, endDate: string)
 export function useReservationRecommendations(profile: string, opts: ReservationRecommendationQueryOptions)
-export function useSavingsPlansRecommendations(profile: string, opts: SavingsPlansRecommendationQueryOptions)
+export function useSavingsPlansRecommendations()
 export function useStartSavingsPlansRecommendationGeneration()
 ```
 
@@ -266,7 +277,7 @@ export function useStartSavingsPlansRecommendationGeneration()
 
 `frontend/src/views/ReservationPanel.tsx` を新設する。
 状態は、サービス、開始日、終了日、粒度、RI 推奨の対象期間、予約期間、支払い方式、Savings Plans の種類、対象期間、予約期間、支払い方式を持つ。
-日付の初期値は直近 30 日とする。
+日付の初期値は UTC の直近 30 日とし、終了日は UTC の前日にする。`frontend/src/lib/dateRange.ts` の `defaultDateRange` と `applyDatePreset` を `CostExplorerPanel` と共有し、Reservations では終了日のオフセットに 1 を渡す。日付の加減算は UTC で行い、終了日の入力の上限も UTC の前日にする。
 
 サブコンポーネントは `frontend/src/components/reservation/` に置く。
 

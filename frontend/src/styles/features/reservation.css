@@ -1,0 +1,68 @@
+/* Reservations ビュー (RI / Savings Plans)。 */
+
+/* 本文が縦に伸びるため、.main の overflow: hidden を解いてパネル内でスクロールさせる。 */
+.reservation-panel {
+  overflow-y: auto;
+}
+
+.reservation-services {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line-1);
+}
+
+/* .stats の既定 (minmax(160px, 1fr)) より広い最小幅にして、金額の桁区切りを折り返さない。 */
+.reservation-summary {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.reservation-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.reservation-section-title {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  color: var(--text-1);
+}
+
+.reservation-table-wrap {
+  overflow-x: auto;
+}
+
+/* 列数がサービスや行の内容で変わるため、table.dt の width: 100% 固定ではなく auto にして
+   列を潰さず横スクロールで見せる (Cost Explorer のクロス表と同じ方針)。 */
+table.dt.reservation-table {
+  width: auto;
+  min-width: 100%;
+  table-layout: auto;
+}
+table.dt.reservation-table th,
+table.dt.reservation-table td {
+  white-space: nowrap;
+}
+
+.reservation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reservation-note {
+  font-size: 12px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.reservation-sp {
+  display: flex;
+  flex-direction: column;
+}

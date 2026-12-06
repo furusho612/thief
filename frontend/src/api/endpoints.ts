@@ -290,10 +290,12 @@ export function startSavingsPlansRecommendationGeneration(
 }
 
 // 生成済みの Savings Plans の購入推奨を取得する。Cost Explorer はグローバルなサービスの
-// ためリージョンは送らない。
+// ためリージョンは送らない。refresh=true は backend の 1 時間キャッシュを破棄して取り直す
+// (生成の直後に古い推奨が返るのを避ける)。
 export function getSavingsPlansRecommendations(
   profile: string,
   opts: SavingsPlansRecommendationQueryOptions,
+  refresh?: boolean,
 ): Promise<SavingsPlansRecommendationSummaryRaw> {
   return apiGet<SavingsPlansRecommendationSummaryRaw>(
     `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans/recommendations`,
@@ -302,6 +304,7 @@ export function getSavingsPlansRecommendations(
       lookback: opts.lookback,
       term: opts.term,
       payment: opts.payment,
+      refresh: refresh ? true : undefined,
     },
   );
 }
