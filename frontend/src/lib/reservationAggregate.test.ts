@@ -5,6 +5,7 @@ import {
   latestCoveragePercentage,
   latestUtilizationPercentage,
   reservationExpiry,
+  savingsPlansUtilizationChart,
   savingsPlanUtilizationByArn,
   utilizationSeries,
 } from './reservationAggregate';
@@ -12,6 +13,7 @@ import type {
   ReservationCoverageRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
+  SavingsPlanRow,
   SavingsPlansUtilizationDetailRow,
 } from '../types/reservation';
 
@@ -70,6 +72,170 @@ function savingsPlansUtilizationDetail(
     ...overrides,
   };
 }
+
+function savingsPlan(overrides: Partial<SavingsPlanRow> = {}): SavingsPlanRow {
+  return {
+    id: 'sp-1',
+    arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+    type: 'Compute',
+    state: 'active',
+    commitment: 0.42,
+    currency: 'USD',
+    paymentOption: 'No Upfront',
+    termSeconds: 31536000,
+    startTime: '2026-01-01T00:00:00Z',
+    endTime: '2027-01-01T00:00:00Z',
+    region: 'us-east-1',
+    ec2InstanceFamily: 'm5',
+    upfrontPayment: 0,
+    recurringPayment: 0.42,
+    description: 'Compute Savings Plan',
+    ...overrides,
+  };
+}
+
+describe('savingsPlansUtilizationChart', () => {
+  it('購入済みの順に、種類とインスタンスファミリと連番をラベルにし、Used と Unused を積み上げる', () => {
+    const first = savingsPlan();
+    const second = savingsPlan({
+      id: 'sp-2',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-2',
+      type: 'EC2Instance',
+      ec2InstanceFamily: 'c5',
+    });
+
+    const chart = savingsPlansUtilizationChart(
+      [first, second],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: first.arn, utilizationPercentage: 90 }),
+        savingsPlansUtilizationDetail({ arn: second.arn, utilizationPercentage: 80 }),
+      ]),
+    );
+
+    expect(chart).toEqual({
+      categories: ['Compute m5 #1', 'EC2Instance c5 #2'],
+      used: [90, 80],
+      unused: [10, 20],
+    });
+  });
+
+  it('同じ種類とインスタンスファミリのプランにも連番を付ける', () => {
+    const first = savingsPlan({
+      id: 'sp-a',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-a',
+    });
+    const second = savingsPlan({
+      id: 'sp-b',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-b',
+    });
+
+    const chart = savingsPlansUtilizationChart(
+      [first, second],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: first.arn, utilizationPercentage: 60 }),
+        savingsPlansUtilizationDetail({ arn: second.arn, utilizationPercentage: 70 }),
+      ]),
+    );
+
+    expect(chart.categories).toEqual(['Compute m5 #1', 'Compute m5 #2']);
+  });
+
+  it('使用率の詳細が無いプランは含めない', () => {
+    const withDetail = savingsPlan();
+    const withoutDetail = savingsPlan({
+      id: 'sp-2',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-2',
+    });
+
+    const chart = savingsPlansUtilizationChart(
+      [withDetail, withoutDetail],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: withDetail.arn, utilizationPercentage: 70 }),
+      ]),
+    );
+
+    expect(chart).toEqual({ categories: ['Compute m5 #1'], used: [70], unused: [30] });
+  });
+
+  it('購入済みの一覧に無い ARN の詳細は無視する', () => {
+    const plan = savingsPlan();
+
+    const chart = savingsPlansUtilizationChart(
+      [plan],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: plan.arn, utilizationPercentage: 50 }),
+        savingsPlansUtilizationDetail({
+          arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-unknown',
+          utilizationPercentage: 100,
+        }),
+      ]),
+    );
+
+    expect(chart).toEqual({ categories: ['Compute m5 #1'], used: [50], unused: [50] });
+  });
+
+  it('使用率の詳細が空のときは空の配列を返す', () => {
+    expect(savingsPlansUtilizationChart([savingsPlan()], savingsPlanUtilizationByArn([]))).toEqual({
+      categories: [],
+      used: [],
+      unused: [],
+    });
+    expect(savingsPlansUtilizationChart([], savingsPlanUtilizationByArn([]))).toEqual({
+      categories: [],
+      used: [],
+      unused: [],
+    });
+  });
+
+  it('使用率が 100 のとき Unused は 0、0 のときは Used が 0 で Unused が 100 になる', () => {
+    const full = savingsPlan({
+      id: 'sp-full',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-full',
+    });
+    const empty = savingsPlan({
+      id: 'sp-empty',
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-empty',
+    });
+
+    const chart = savingsPlansUtilizationChart(
+      [full, empty],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: full.arn, utilizationPercentage: 100 }),
+        savingsPlansUtilizationDetail({ arn: empty.arn, utilizationPercentage: 0 }),
+      ]),
+    );
+
+    expect(chart.used).toEqual([100, 0]);
+    expect(chart.unused).toEqual([0, 100]);
+  });
+
+  it('使用率が 120 のとき Used を 100 に丸め、Unused を 0 にする', () => {
+    const plan = savingsPlan();
+
+    const chart = savingsPlansUtilizationChart(
+      [plan],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: plan.arn, utilizationPercentage: 120 }),
+      ]),
+    );
+
+    expect(chart.used).toEqual([100]);
+    expect(chart.unused).toEqual([0]);
+  });
+
+  it('インスタンスファミリが空のプランは種類だけをラベルにする', () => {
+    const plan = savingsPlan({ ec2InstanceFamily: '' });
+
+    const chart = savingsPlansUtilizationChart(
+      [plan],
+      savingsPlanUtilizationByArn([
+        savingsPlansUtilizationDetail({ arn: plan.arn, utilizationPercentage: 50 }),
+      ]),
+    );
+
+    expect(chart.categories).toEqual(['Compute #1']);
+  });
+});
 
 describe('savingsPlanUtilizationByArn', () => {
   it('ARN ごとに使用率の行を引ける Map にする', () => {

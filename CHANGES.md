@@ -147,6 +147,8 @@
   - @sfuruya0612
 - [UPDATE] Reservations ページで Savings Plans を独立したタブに分け、購入済みの RI と Savings Plans ごとの使用率を表示する (RI は Subscription ID 単位、Savings Plans は ARN 単位。カバレッジは購入済み単位で取得できないため全体の表示を残す。FR-33。issue 0254)
   - @sfuruya0612
+- [UPDATE] Reservations の Savings Plans タブに、購入済みの Savings Plans ごとの使用率の積み上げ棒グラフを追加する (Used と Unused を積み上げ、使用率が 100 を超えるときは 100 に丸める。x 軸は Savings Plans の種類とインスタンスファミリと連番。FR-33。issue 0255)
+  - @sfuruya0612
 - [ADD] API サーバの Datadog コスト取得 (`GET /api/datadog/cost/historical`/`estimated`) を OAuth トークン優先・静的キー (`DATADOG_API_KEY`/`DATADOG_APP_KEY`) フォールバックの非破壊的な認証方式にする (`POST /api/datadog/auth/login/start`/`GET /api/datadog/auth/callback`/`GET /api/datadog/auth/login/status`/`POST /api/datadog/auth/logout` の 4 エンドポイントを追加し、frontend からの非同期ブラウザログインに対応する。OAuth トークンが未ログイン・期限切れでリフレッシュも失敗・破損している場合は `slog.Warn` を出した上で静的キーへ自動フォールバックし、静的キーも無ければ明確なエラーを返す。frontend の UI 変更は対象外)
   - @sfuruya0612
 - [ADD] Datadog CLI に OAuth 2.0 (Authorization Code + PKCE + Dynamic Client Registration) によるブラウザログインを追加する (`thief datadog auth login`/`logout`/`refresh`。トークンは `~/.config/thief/datadog/` にファイル権限 0600 で保存する。既存の `DATADOG_API_KEY`/`DATADOG_APP_KEY` 静的キー方式と `thief datadog historical`/`estimated` の挙動は変えない)

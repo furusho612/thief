@@ -4,7 +4,7 @@
 // (TimeseriesChart / CostChart と同じ関心の分離)。
 import ReactECharts from 'echarts-for-react';
 import { useTweaks } from '../../hooks/useTweaks';
-import { THEME_TEXT_COLOR } from './chartTheme';
+import { CHART_FONT_FAMILY, CHART_SPLIT_LINE, THEME_TEXT_COLOR } from './chartTheme';
 import { SERIES_COLORS } from '../../lib/timeseries';
 import { queryChartCategories, queryChartSeries } from '../../lib/queryChart';
 import type { QueryResultChartType } from '../../lib/queryChart';
@@ -34,7 +34,7 @@ export function QueryResultChart({
 
   const option = {
     backgroundColor: 'transparent',
-    textStyle: { color: textColor, fontFamily: 'var(--font-sans)' },
+    textStyle: { color: textColor, fontFamily: CHART_FONT_FAMILY },
     // 系列の色は時系列グラフと同じ固定順のパレットを使う。
     color: SERIES_COLORS,
     grid: { left: 56, right: 16, top: 24, bottom: 48 },
@@ -53,7 +53,7 @@ export function QueryResultChart({
     yAxis: {
       type: 'value',
       axisLabel: { color: textColor },
-      splitLine: { lineStyle: { color: tweaks.theme === 'dark' ? '#35353c' : '#e4e4e8' } },
+      splitLine: { lineStyle: { color: CHART_SPLIT_LINE[tweaks.theme] } },
     },
     // 欠損は null のまま渡す。折れ線は null の点で線を途切れさせ、棒は棒を描かない。
     series: series.map((s) => ({

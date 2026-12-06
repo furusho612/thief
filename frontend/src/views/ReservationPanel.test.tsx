@@ -9,6 +9,7 @@
 // - Savings Plans のタブでは RI の取得と購入推奨を取得せず、RI のタブでは Savings Plans を取得しない。
 // - RI のタブに、Subscription ID 単位の使用率の表が表示される。
 // - Savings Plans の購入済み一覧に、使用率の列が表示される。
+// - Savings Plans タブに、購入済みごとの使用率の積み上げ棒グラフが表示される。
 // - RI の購入推奨に、推奨する購入数、推定月額コスト、推定月額の削減額が表示される。
 // - Savings Plans の購入推奨の生成後に、時間あたりのコミットメントと推定月額の削減額が表示される。
 // - 既定の終了日が UTC の前日になり、Savings Plans タブを開いたときに取得する。
@@ -36,6 +37,23 @@ import type {
 vi.mock('../components/charts/TimeseriesChart', () => ({
   TimeseriesChart: (props: { series: unknown }) => (
     <div data-testid="timeseries-chart-stub" data-series={JSON.stringify(props.series)} />
+  ),
+}));
+
+// ReservationUtilizationChart も echarts-for-react に依存するため、受け取ったカテゴリと
+// 系列を data 属性へ出すダミーに置き換える。
+vi.mock('../components/charts/ReservationUtilizationChart', () => ({
+  ReservationUtilizationChart: (props: {
+    categories: string[];
+    used: number[];
+    unused: number[];
+  }) => (
+    <div
+      data-testid="utilization-chart-stub"
+      data-categories={JSON.stringify(props.categories)}
+      data-used={JSON.stringify(props.used)}
+      data-unused={JSON.stringify(props.unused)}
+    />
   ),
 }));
 
@@ -570,7 +588,7 @@ describe('ReservationPanel', () => {
     renderPanel();
 
     fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
-    await waitFor(() => expect(screen.getByText('EC2Instance')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('EC2Instance #2')).toBeInTheDocument());
 
     const table = tableByTitle('Purchased Savings Plans');
     expect(
@@ -580,11 +598,11 @@ describe('ReservationPanel', () => {
     ).toEqual(['Type', 'Commitment', 'State', 'Payment', 'Start', 'Expiry', 'Utilization']);
 
     expect(
-      within(rowWithCell(table, 'Compute'))
+      within(rowWithCell(table, 'Compute #1'))
         .getAllByRole('cell')
         .map((element) => element.textContent),
     ).toEqual([
-      'Compute',
+      'Compute #1',
       '0.42',
       'active',
       'No Upfront',
@@ -593,7 +611,23 @@ describe('ReservationPanel', () => {
       '95.0%',
     ]);
 
-    expect(within(rowWithCell(table, 'EC2Instance')).getAllByRole('cell')[6].textContent).toBe('-');
+    expect(within(rowWithCell(table, 'EC2Instance #2')).getAllByRole('cell')[6].textContent).toBe(
+      '-',
+    );
+  });
+
+  it('Savings Plans タブに、購入済みごとの使用率の積み上げ棒グラフを表示する', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
+    await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
+    expect(screen.getByText('Utilization by Savings Plan')).toBeInTheDocument();
+
+    const chart = screen.getByTestId('utilization-chart-stub');
+    // 使用率の詳細がある sp-1 だけを含め、詳細が無い sp-2 は含めない。
+    expect(JSON.parse(chart.getAttribute('data-categories') ?? '[]')).toEqual(['Compute m5 #1']);
+    expect(JSON.parse(chart.getAttribute('data-used') ?? '[]')).toEqual([95]);
+    expect(JSON.parse(chart.getAttribute('data-unused') ?? '[]')).toEqual([5]);
   });
 
   it('Savings Plans タブを選ぶと購入数、全体の使用率、サービス別カバレッジを表示し、初回は推奨を取得しない', async () => {

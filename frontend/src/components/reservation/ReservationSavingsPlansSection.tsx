@@ -8,7 +8,12 @@ import type {
 } from '../../api/reservationQueries';
 import { ErrorBanner } from '../ErrorBanner';
 import { Button, Stat } from '../primitives';
-import { savingsPlanUtilizationByArn } from '../../lib/reservationAggregate';
+import { ReservationUtilizationChart } from '../charts/ReservationUtilizationChart';
+import {
+  planTypeLabel,
+  savingsPlansUtilizationChart,
+  savingsPlanUtilizationByArn,
+} from '../../lib/reservationAggregate';
 import {
   formatReservationAmount,
   formatReservationDateTime,
@@ -72,10 +77,10 @@ function planRows(
   rows: SavingsPlanRow[],
   utilizationByArn: ReadonlyMap<string, SavingsPlansUtilizationDetailRow>,
 ): string[][] {
-  return rows.map((row) => {
+  return rows.map((row, index) => {
     const utilization = utilizationByArn.get(row.arn);
     return [
-      row.type,
+      planTypeLabel(row, index + 1),
       formatReservationAmount(row.commitment),
       row.state,
       row.paymentOption,
@@ -223,7 +228,9 @@ export function ReservationSavingsPlansSection({
 }: ReservationSavingsPlansSectionProps) {
   const coverage = summary.data?.coverage ?? [];
   const plans = summary.data?.savingsPlans ?? [];
-  const utilizationByArn = savingsPlanUtilizationByArn(summary.data?.utilizationDetails ?? []);
+  const utilizationDetails = summary.data?.utilizationDetails ?? [];
+  const utilizationByArn = savingsPlanUtilizationByArn(utilizationDetails);
+  const chart = savingsPlansUtilizationChart(plans, utilizationByArn);
 
   return (
     <div className="reservation-sp">
@@ -241,6 +248,16 @@ export function ReservationSavingsPlansSection({
         rows={coverageRows(coverage)}
         emptyText="No coverage"
       />
+
+      <div className="reservation-section">
+        <div className="reservation-section-title">Utilization by Savings Plan</div>
+        <ReservationUtilizationChart
+          categories={chart.categories}
+          used={chart.used}
+          unused={chart.unused}
+          height={240}
+        />
+      </div>
 
       <ReservationTable
         title="Purchased Savings Plans"

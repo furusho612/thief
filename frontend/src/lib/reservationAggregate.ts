@@ -3,6 +3,7 @@ import type {
   ReservationCoverageRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
+  SavingsPlanRow,
   SavingsPlansUtilizationDetailRow,
 } from '../types/reservation';
 import type { TimeseriesSeries } from './timeseries';
@@ -67,6 +68,53 @@ export function savingsPlanUtilizationByArn(
     byArn.set(detail.arn, detail);
   }
   return byArn;
+}
+
+// ラベルの連番は、購入済みの一覧での index (1 始まり) をそのまま使う。グラフと一覧で
+// 同じ番号を付け、行と棒を対応させる。
+function numberedLabel(name: string, sequence: number): string {
+  return `${name} #${sequence}`;
+}
+
+/** 購入済みの Savings Plans の index (1 始まり) を付けた、一覧の種類の列のラベル。 */
+export function planTypeLabel(plan: SavingsPlanRow, sequence: number): string {
+  return numberedLabel(plan.type, sequence);
+}
+
+// 棒のラベルはプランの種類と、空でないインスタンスファミリを空白でつないで連番を付ける。
+// ARN は長く x 軸では読めないため使わない。連番は同じ種類とファミリのプランを区別する。
+function planCategory(plan: SavingsPlanRow, sequence: number): string {
+  const name = [plan.type, plan.ec2InstanceFamily].filter((value) => value !== '').join(' ');
+  return numberedLabel(name, sequence);
+}
+
+/** Savings Plans の積み上げ棒グラフの入力。カテゴリと、棒ごとの使用済み・未使用の割合 (%)。 */
+export interface SavingsPlansUtilizationChartData {
+  categories: string[];
+  used: number[];
+  unused: number[];
+}
+
+/**
+ * 購入済みの Savings Plans (`plans`) と、ARN を key にした使用率の詳細
+ * (`utilizationByArn`) を入力とする、積み上げ棒グラフのデータ。
+ */
+export function savingsPlansUtilizationChart(
+  plans: readonly SavingsPlanRow[],
+  utilizationByArn: ReadonlyMap<string, SavingsPlansUtilizationDetailRow>,
+): SavingsPlansUtilizationChartData {
+  const categories: string[] = [];
+  const used: number[] = [];
+  const unused: number[] = [];
+  for (const [index, plan] of plans.entries()) {
+    const detail = utilizationByArn.get(plan.arn);
+    if (detail === undefined) continue;
+    const usedPercentage = Math.min(100, Math.max(0, detail.utilizationPercentage));
+    categories.push(planCategory(plan, index + 1));
+    used.push(usedPercentage);
+    unused.push(100 - usedPercentage);
+  }
+  return { categories, used, unused };
 }
 
 // 期限は API が返す終了日を優先する。EC2 は終了日を返すが、RDS、ElastiCache、
