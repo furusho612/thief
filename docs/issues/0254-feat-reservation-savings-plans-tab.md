@@ -47,8 +47,10 @@ Savings Plans のタブでは、購入済みの一覧に使用率の列を追加
 - [ ] RI のタブでは Savings Plans のセクションが表示されない。
 - [ ] RI のタブに、Subscription ID 単位の使用率の表が表示される。表には Subscription ID、インスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時、使用率、購入時間、実使用時間、未使用時間が並ぶ。
 - [ ] Savings Plans のタブの購入済み一覧に、使用率の列が表示される。
-- [ ] `Savings Plans` タブを選んでいる間は RI の取得を呼ばず、RI のタブを選んでいる間は Savings Plans の取得を呼ばない。
+- [ ] `Savings Plans` タブを選んでいる間は RI の取得と購入推奨を呼ばず、RI のタブを選んでいる間は Savings Plans の取得を呼ばない。
 - [ ] タブを切り替えても、選んだタブの内容が前のタブの値のまま残らない。
+- [ ] PRD の FR-33 と「決定した論点」が、Savings Plans を独立したタブに置く記述に同期している。
+- [ ] FR-33 の受入基準「購入済みの RI の Subscription ID 単位の使用率と、Savings Plans の ARN 単位の使用率が表示される」を満たす。
 - [ ] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
 - [ ] `mise run check` が成功する。
 
@@ -61,6 +63,7 @@ Savings Plans のタブでは、購入済みの一覧に使用率の列を追加
 ```ts
 export function useReservations(profile: string, region: string, opts: ReservationQueryOptions, enabled = true)
 export function useSavingsPlans(profile: string, startDate: string, endDate: string, enabled = true)
+export function useReservationRecommendations(profile: string, opts: ReservationRecommendationQueryOptions, enabled = true)
 ```
 
 `useQuery` の `enabled` に、引数と既存の条件の両方を渡す。
@@ -76,11 +79,14 @@ export function useSavingsPlans(profile: string, startDate: string, endDate: str
 `service === 'savings-plans'` を `savingsPlansSelected` として扱い、次のとおりに分岐する。
 
 - `useReservations` の `enabled` は `!savingsPlansSelected`。
+- `useReservationRecommendations` の `enabled` は `!savingsPlansSelected`。
 - `useSavingsPlans` の `enabled` は `savingsPlansSelected`。
 - `savingsPlansSelected` のときは `ReservationSavingsPlansSection`、それ以外は `ReservationRITab` を描画する。
 
 日付と粒度の選択は両方のタブで使う。
 `Savings Plans` タブでは、RI の購入推奨のオプションを表示しない。
+
+`ReservationPanel` の関数は 100 行以内にする。クエリの配線 (サービス、期間、粒度、推奨のオプションから各フックを呼ぶ部分) を `useReservationPanelQueries` などのカスタムフックへ抜き、`ReservationPanel` は状態と描画だけを持つ。
 
 ### RI の使用率の表
 
@@ -106,6 +112,15 @@ export function savingsPlanUtilizationByArn(
 `frontend/src/components/reservation/ReservationSavingsPlansSection.tsx` の購入済み一覧のヘッダーに `Utilization` を追加し、行に `savingsPlanUtilizationByArn(...).get(row.arn)` の使用率を追加する。使用率が無い行は `-` を表示する。
 
 ### 文書
+
+`docs/prd/thief.md` の FR-33 の本文と受入基準、および「決定した論点」の Savings Plans の記述を、独立したタブに合わせる。
+
+- FR-33 の「4 サービスの切替とは別のセクション」を「4 サービスの切替とは別のタブ」にする。
+- 受入基準の「Savings Plans のセクションに」を「Savings Plans のタブに」にする。
+- 「決定した論点」の「別のセクションに」を「独立したタブに」にする。
+- FR-33 の要求に「購入済みの RI と Savings Plans について、1 件ごとの使用率を表示する」を、受入基準に「購入済みの RI の Subscription ID 単位の使用率と、Savings Plans の ARN 単位の使用率が表示される」を追加する。
+- 「決定した論点」の後続の作業を「issue 0246 から 0254 で実装」にする。
+- `docs/issues/TODO.md` の「SP は共通セクションとサービス別カバレッジとする」を「SP は独立したタブとサービス別カバレッジとする」に更新する。
 
 `CHANGES.md` の `## develop` の `[UPDATE]` の最後に次を追記する。
 

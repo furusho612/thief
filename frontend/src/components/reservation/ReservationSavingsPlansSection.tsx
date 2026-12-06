@@ -1,5 +1,5 @@
-// Reservations ビューの Savings Plans 部分。サービスを横断するため、4 サービスの切替とは
-// 独立したセクションに購入済みの件数、全体の使用率、サービス別のカバレッジ、購入推奨を表示する。
+// Reservations ビューの Savings Plans タブ。サービスを横断するため、RI のサービス切替とは
+// 別のタブに購入済みの件数、全体の使用率、サービス別のカバレッジ、購入推奨を表示する。
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import type { SavingsPlansRecommendationQueryOptions } from '../../api/endpoints';
 import type {
@@ -8,6 +8,7 @@ import type {
 } from '../../api/reservationQueries';
 import { ErrorBanner } from '../ErrorBanner';
 import { Button, Stat } from '../primitives';
+import { savingsPlanUtilizationByArn } from '../../lib/reservationAggregate';
 import {
   formatReservationAmount,
   formatReservationDateTime,
@@ -27,6 +28,7 @@ import type {
   SavingsPlansRecommendationRow,
   SavingsPlansRecommendationSummaryRow,
   SavingsPlansSummaryRow,
+  SavingsPlansUtilizationDetailRow,
   SavingsPlansUtilizationRow,
 } from '../../types/reservation';
 import { ReservationSelect } from './ReservationSelect';
@@ -54,7 +56,7 @@ export interface ReservationSavingsPlansSectionProps {
 }
 
 const COVERAGE_HEADERS = ['Service', 'Coverage', 'On-demand cost', 'Total cost'];
-const PLAN_HEADERS = ['Type', 'Commitment', 'State', 'Payment', 'Start', 'Expiry'];
+const PLAN_HEADERS = ['Type', 'Commitment', 'State', 'Payment', 'Start', 'Expiry', 'Utilization'];
 const RECOMMENDATION_HEADERS = ['Instance family', 'Hourly commitment', 'Est. monthly savings'];
 
 function coverageRows(rows: SavingsPlansCoverageRow[]): string[][] {
@@ -66,15 +68,22 @@ function coverageRows(rows: SavingsPlansCoverageRow[]): string[][] {
   ]);
 }
 
-function planRows(rows: SavingsPlanRow[]): string[][] {
-  return rows.map((row) => [
-    row.type,
-    formatReservationAmount(row.commitment),
-    row.state,
-    row.paymentOption,
-    formatReservationDateTime(row.startTime),
-    formatReservationDateTime(row.endTime),
-  ]);
+function planRows(
+  rows: SavingsPlanRow[],
+  utilizationByArn: ReadonlyMap<string, SavingsPlansUtilizationDetailRow>,
+): string[][] {
+  return rows.map((row) => {
+    const utilization = utilizationByArn.get(row.arn);
+    return [
+      row.type,
+      formatReservationAmount(row.commitment),
+      row.state,
+      row.paymentOption,
+      formatReservationDateTime(row.startTime),
+      formatReservationDateTime(row.endTime),
+      utilization === undefined ? '-' : formatReservationPercent(utilization.utilizationPercentage),
+    ];
+  });
 }
 
 function recommendationRows(rows: SavingsPlansRecommendationRow[]): string[][] {
@@ -214,6 +223,7 @@ export function ReservationSavingsPlansSection({
 }: ReservationSavingsPlansSectionProps) {
   const coverage = summary.data?.coverage ?? [];
   const plans = summary.data?.savingsPlans ?? [];
+  const utilizationByArn = savingsPlanUtilizationByArn(summary.data?.utilizationDetails ?? []);
 
   return (
     <div className="reservation-sp">
@@ -235,7 +245,7 @@ export function ReservationSavingsPlansSection({
       <ReservationTable
         title="Purchased Savings Plans"
         headers={PLAN_HEADERS}
-        rows={planRows(plans)}
+        rows={planRows(plans, utilizationByArn)}
         emptyText="No Savings Plans"
       />
 

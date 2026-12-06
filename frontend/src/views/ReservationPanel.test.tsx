@@ -4,10 +4,14 @@
 // - サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が選んだサービスの値に切り替わる。
 // - 購入済み RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される。
 // - EC2 の購入済み RI の期限が、API が返す終了日になる。
-// - Savings Plans のセクションに、購入済みの件数、全体の使用率、サービス別のカバレッジが表示される。
+// - Savings Plans のタブに、購入済みの件数、全体の使用率、サービス別のカバレッジが表示される。
+// - Savings Plans は独立したタブに表示し、RI のタブとは排他的に切り替わる。
+// - Savings Plans のタブでは RI の取得と購入推奨を取得せず、RI のタブでは Savings Plans を取得しない。
+// - RI のタブに、Subscription ID 単位の使用率の表が表示される。
+// - Savings Plans の購入済み一覧に、使用率の列が表示される。
 // - RI の購入推奨に、推奨する購入数、推定月額コスト、推定月額の削減額が表示される。
 // - Savings Plans の購入推奨の生成後に、時間あたりのコミットメントと推定月額の削減額が表示される。
-// - 既定の終了日が UTC の前日になり、Savings Plans の取得が既定状態で成功する。
+// - 既定の終了日が UTC の前日になり、Savings Plans タブを開いたときに取得する。
 // - Savings Plans の推奨は初回に取得せず、Reload で refresh=true を送る。
 // - SSO のトークンが期限切れのとき、再ログインのバナーが表示される。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -86,6 +90,21 @@ function reservationRaw(
 }
 
 const EC2_RESERVATION = reservationRaw('ec2', {
+  utilization_details: [
+    {
+      subscription_id: 's16',
+      instance_type: 'm5.large',
+      count: 2,
+      scope: 'Region',
+      platform: 'Linux/UNIX',
+      start_time: '2026-01-01T00:00:00Z',
+      end_time: '2027-01-01T00:00:00Z',
+      utilization_percentage: 92.5,
+      purchased_hours: 100,
+      total_actual_hours: 92.5,
+      unused_hours: 7.5,
+    },
+  ],
   reserved_instances: [
     {
       id: 'ri-ec2-1',
@@ -239,7 +258,16 @@ const SAVINGS_PLANS: SavingsPlansSummaryRaw = {
     unused_commitment: 23,
     net_savings: 45.75,
   },
-  utilization_details: [],
+  utilization_details: [
+    {
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+      utilization_percentage: 95,
+      total_commitment: 300,
+      used_commitment: 285,
+      unused_commitment: 15,
+      net_savings: 30,
+    },
+  ],
   savings_plans: [
     {
       id: 'sp-1',
@@ -379,7 +407,7 @@ describe('ReservationPanel', () => {
   it('初期表示で EC2 の購入済み RI の件数、カバレッジ率、使用率、一覧、購入推奨を表示する', async () => {
     renderPanel();
 
-    await waitFor(() => expect(screen.getByText('m5.large')).toBeInTheDocument());
+    await waitFor(() => expect(statValue('Purchased RIs')).toBe('1'));
     // EC2 の fixture は count: 2 のレコードが 1 件なので、Purchased RIs は 1 になる。
     // 件数は購入レコード数で、数量 (count) の合計ではない。
     expect(statValue('Purchased RIs')).toBe('1');
@@ -426,7 +454,7 @@ describe('ReservationPanel', () => {
     );
     renderPanel();
 
-    await waitFor(() => expect(screen.getByText('m5.large')).toBeInTheDocument());
+    await waitFor(() => expect(statValue('Purchased RIs')).toBe('1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'RDS' }));
 
@@ -462,8 +490,119 @@ describe('ReservationPanel', () => {
     ).toEqual(['db.r5.xlarge', '1', '200.00', '40.00']);
   });
 
-  it('Savings Plans のセクションに購入数、全体の使用率、サービス別カバレッジを表示し、初回は推奨を取得しない', async () => {
+  it('RI のタブに Subscription ID 単位の使用率の表を表示する', async () => {
     renderPanel();
+
+    await waitFor(() => expect(screen.getByText('s16')).toBeInTheDocument());
+
+    const table = tableByTitle('RI utilization by subscription');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((element) => element.textContent),
+    ).toEqual([
+      'Subscription ID',
+      'Type',
+      'Count',
+      'Scope',
+      'Platform',
+      'Start',
+      'Expiry',
+      'Utilization',
+      'Purchased',
+      'Actual',
+      'Unused',
+    ]);
+
+    expect(
+      within(rowWithCell(table, 's16'))
+        .getAllByRole('cell')
+        .map((element) => element.textContent),
+    ).toEqual([
+      's16',
+      'm5.large',
+      '2',
+      'Region',
+      'Linux/UNIX',
+      new Date('2026-01-01T00:00:00Z').toLocaleString(),
+      new Date('2027-01-01T00:00:00Z').toLocaleString(),
+      '92.5%',
+      '100.00',
+      '92.50',
+      '7.50',
+    ]);
+  });
+
+  it('Savings Plans タブは RI を表示せず取得せず、RI のタブは Savings Plans を取得しない', async () => {
+    renderPanel();
+
+    await waitFor(() => expect(statValue('Purchased RIs')).toBe('1'));
+    expect(endpoints.getSavingsPlans).not.toHaveBeenCalled();
+    expect(screen.queryByText('Purchased Savings Plans')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
+    await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
+    expect(screen.queryByText('m5.large')).not.toBeInTheDocument();
+    expect(screen.queryByText('Purchased reserved instances')).not.toBeInTheDocument();
+    expect(screen.queryByText('RI recommendation options')).not.toBeInTheDocument();
+    expect(endpoints.getReservations).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'EC2' }));
+    await waitFor(() => expect(statValue('Purchased RIs')).toBe('1'));
+    expect(screen.queryByText('Purchased Savings Plans')).not.toBeInTheDocument();
+    expect(endpoints.getSavingsPlans).toHaveBeenCalledTimes(1);
+  });
+
+  it('Savings Plans タブを選んでいる間は RI の購入推奨を取得しない', async () => {
+    renderPanel();
+
+    await waitFor(() => expect(endpoints.getReservationRecommendations).toHaveBeenCalled());
+    const callsBeforeSwitch = vi.mocked(endpoints.getReservationRecommendations).mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
+    await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
+
+    expect(endpoints.getReservationRecommendations).toHaveBeenCalledTimes(callsBeforeSwitch);
+    expect(endpoints.getSavingsPlansRecommendations).not.toHaveBeenCalled();
+  });
+
+  it('Savings Plans の購入済み一覧に使用率の列を表示し、使用率の無い行は - にする', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
+    await waitFor(() => expect(screen.getByText('EC2Instance')).toBeInTheDocument());
+
+    const table = tableByTitle('Purchased Savings Plans');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((element) => element.textContent),
+    ).toEqual(['Type', 'Commitment', 'State', 'Payment', 'Start', 'Expiry', 'Utilization']);
+
+    expect(
+      within(rowWithCell(table, 'Compute'))
+        .getAllByRole('cell')
+        .map((element) => element.textContent),
+    ).toEqual([
+      'Compute',
+      '0.42',
+      'active',
+      'No Upfront',
+      new Date('2026-01-01T00:00:00Z').toLocaleString(),
+      new Date('2027-01-01T00:00:00Z').toLocaleString(),
+      '95.0%',
+    ]);
+
+    expect(within(rowWithCell(table, 'EC2Instance')).getAllByRole('cell')[6].textContent).toBe('-');
+  });
+
+  it('Savings Plans タブを選ぶと購入数、全体の使用率、サービス別カバレッジを表示し、初回は推奨を取得しない', async () => {
+    renderPanel();
+
+    await waitFor(() => expect(statValue('Purchased RIs')).toBe('1'));
+    expect(endpoints.getSavingsPlans).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
 
     await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
     expect(statValue('Overall utilization')).toBe('88.5%');
@@ -483,6 +622,8 @@ describe('ReservationPanel', () => {
     const now = new Date();
     renderPanel();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
+
     await waitFor(() => expect(endpoints.getSavingsPlans).toHaveBeenCalled());
     const end = vi.mocked(endpoints.getSavingsPlans).mock.calls[0]?.[2] ?? '';
     // 現在時刻から UTC の前日を求める (ローカル日付の前日ではない)。
@@ -495,6 +636,7 @@ describe('ReservationPanel', () => {
   it('購入推奨の生成を要求すると API が呼ばれ、Reload で refresh=true を送って推奨が表示される', async () => {
     renderPanel();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
     await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
     expect(endpoints.getSavingsPlansRecommendations).not.toHaveBeenCalled();
 
@@ -540,6 +682,7 @@ describe('ReservationPanel', () => {
   it('Savings Plans の推奨の条件を変えると前回の推奨と生成完了予定を消す', async () => {
     renderPanel();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Savings Plans' }));
     await waitFor(() => expect(statValue('Purchased Savings Plans')).toBe('2'));
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate recommendations' }));

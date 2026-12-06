@@ -27,6 +27,7 @@ import type {
   ReservationRecommendationRow,
   ReservationRecommendationSummaryRow,
   ReservationSummaryRow,
+  ReservationUtilizationDetailRow,
   ReservedInstanceRow,
 } from '../../types/reservation';
 import { ReservationSelect } from './ReservationSelect';
@@ -40,6 +41,20 @@ export interface ReservationRITabProps {
 }
 
 const RESERVED_INSTANCE_HEADERS = ['Type', 'Count', 'State', 'Start', 'Expiry', 'Payment'];
+
+const UTILIZATION_DETAIL_HEADERS = [
+  'Subscription ID',
+  'Type',
+  'Count',
+  'Scope',
+  'Platform',
+  'Start',
+  'Expiry',
+  'Utilization',
+  'Purchased',
+  'Actual',
+  'Unused',
+];
 
 const RECOMMENDATION_HEADERS = [
   'Instance type',
@@ -56,6 +71,22 @@ function reservedInstanceRows(rows: ReservedInstanceRow[]): string[][] {
     formatReservationDateTime(row.startTime),
     formatReservationExpiry(row),
     row.offeringType,
+  ]);
+}
+
+function utilizationDetailRows(rows: ReservationUtilizationDetailRow[]): string[][] {
+  return rows.map((row) => [
+    row.subscriptionId,
+    row.instanceType,
+    String(row.count),
+    row.scope,
+    row.platform,
+    formatReservationDateTime(row.startTime),
+    formatReservationDateTime(row.endTime),
+    formatReservationPercent(row.utilizationPercentage),
+    formatReservationAmount(row.purchasedHours),
+    formatReservationAmount(row.totalActualHours),
+    formatReservationAmount(row.unusedHours),
   ]);
 }
 
@@ -144,6 +175,7 @@ export function ReservationRITab({
 }: ReservationRITabProps) {
   const coverage = reservations.data?.coverage ?? [];
   const utilization = reservations.data?.utilization ?? [];
+  const utilizationDetails = reservations.data?.utilizationDetails ?? [];
   const reservedInstances = reservations.data?.reservedInstances ?? [];
   const chartSeries = [coverageSeries(coverage), utilizationSeries(utilization)].filter(
     (series) => series.points.length > 0,
@@ -175,6 +207,13 @@ export function ReservationRITab({
         headers={RESERVED_INSTANCE_HEADERS}
         rows={reservedInstanceRows(reservedInstances)}
         emptyText="No reserved instances"
+      />
+
+      <ReservationTable
+        title="RI utilization by subscription"
+        headers={UTILIZATION_DETAIL_HEADERS}
+        rows={utilizationDetailRows(utilizationDetails)}
+        emptyText="No utilization details"
       />
 
       <ReservationRIRecommendationPanel

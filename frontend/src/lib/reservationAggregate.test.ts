@@ -1,15 +1,18 @@
+// 対応する要求: FR-33 (表示用の集計)
 import { describe, expect, it } from 'vitest';
 import {
   coverageSeries,
   latestCoveragePercentage,
   latestUtilizationPercentage,
   reservationExpiry,
+  savingsPlanUtilizationByArn,
   utilizationSeries,
 } from './reservationAggregate';
 import type {
   ReservationCoverageRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
+  SavingsPlansUtilizationDetailRow,
 } from '../types/reservation';
 
 function coverage(timePeriod: string, percentage: number): ReservationCoverageRow {
@@ -53,6 +56,47 @@ function reservedInstance(overrides: Partial<ReservedInstanceRow> = {}): Reserve
     ...overrides,
   };
 }
+
+function savingsPlansUtilizationDetail(
+  overrides: Partial<SavingsPlansUtilizationDetailRow> = {},
+): SavingsPlansUtilizationDetailRow {
+  return {
+    arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+    utilizationPercentage: 90,
+    totalCommitment: 100,
+    usedCommitment: 90,
+    unusedCommitment: 10,
+    netSavings: 20,
+    ...overrides,
+  };
+}
+
+describe('savingsPlanUtilizationByArn', () => {
+  it('ARN ごとに使用率の行を引ける Map にする', () => {
+    const first = savingsPlansUtilizationDetail({
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1',
+      utilizationPercentage: 95,
+    });
+    const second = savingsPlansUtilizationDetail({
+      arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-2',
+      utilizationPercentage: 80,
+    });
+
+    const byArn = savingsPlanUtilizationByArn([first, second]);
+
+    expect(byArn.size).toBe(2);
+    expect(byArn.get(first.arn)).toEqual(first);
+    expect(byArn.get(second.arn)).toEqual(second);
+  });
+
+  it('一致しない ARN は Map に無い', () => {
+    const byArn = savingsPlanUtilizationByArn([
+      savingsPlansUtilizationDetail({ arn: 'arn:aws:savingsplans::123456789012:savingsplan/sp-1' }),
+    ]);
+
+    expect(byArn.has('arn:aws:savingsplans::123456789012:savingsplan/sp-2')).toBe(false);
+  });
+});
 
 describe('latestCoveragePercentage', () => {
   it('timePeriod が最も新しい行の値を返す (入力順に依存しない)', () => {

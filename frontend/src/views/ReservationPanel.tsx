@@ -1,5 +1,6 @@
-// Reservations 専用パネル。ServicePanel (一覧型) ではなく、RI と Savings Plans の複数の
-// 集計と購入推奨を並べる専用の画面として描画する (CostExplorerPanel と同じ分岐)。
+// Reservations 専用パネル。ServicePanel (一覧型) ではなく、RI と Savings Plans をタブで
+// 切り替え、それぞれの集計と購入推奨を表示する専用の画面として描画する
+// (CostExplorerPanel と同じ分岐)。
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
@@ -30,6 +31,7 @@ const RESERVATION_SERVICES = [
   { value: 'rds', label: 'RDS' },
   { value: 'elasticache', label: 'ElastiCache' },
   { value: 'opensearch', label: 'OpenSearch' },
+  { value: 'savings-plans', label: 'Savings Plans' },
 ];
 
 const GRANULARITY_OPTIONS = [
@@ -48,6 +50,13 @@ const RANGE_PRESETS = [
 
 // Savings Plans の API は終了日に現在日より前の日付を要求するため、終了日を前日に置く。
 const RESERVATION_END_OFFSET_DAYS = 1;
+
+const DEFAULT_SAVINGS_PLANS_RECOMMENDATION_OPTIONS: SavingsPlansRecommendationQueryOptions = {
+  type: 'COMPUTE_SP',
+  lookback: '',
+  term: '',
+  payment: '',
+};
 
 interface ReservationPanelHeaderProps {
   profile: string;
@@ -160,6 +169,80 @@ function ReservationFilters({
   );
 }
 
+interface ReservationPanelQueriesInput {
+  profile: string;
+  region: string;
+  service: string;
+  startDate: string;
+  endDate: string;
+  granularity: string;
+  recommendationLookback: string;
+  recommendationTerm: string;
+  recommendationPayment: string;
+}
+
+// タブに応じて必要なクエリだけを有効にし、SSO 期限切れの判定までまとめる。
+function useReservationPanelQueries({
+  profile,
+  region,
+  service,
+  startDate,
+  endDate,
+  granularity,
+  recommendationLookback,
+  recommendationTerm,
+  recommendationPayment,
+}: ReservationPanelQueriesInput) {
+  const savingsPlansSelected = service === 'savings-plans';
+  const recommendationOptions = useMemo<ReservationRecommendationQueryOptions>(
+    () => ({
+      service,
+      lookback: recommendationLookback,
+      term: recommendationTerm,
+      payment: recommendationPayment,
+    }),
+    [service, recommendationLookback, recommendationTerm, recommendationPayment],
+  );
+
+  const reservations = useReservations(
+    profile,
+    region,
+    {
+      service,
+      startDate,
+      endDate,
+      granularity,
+    },
+    !savingsPlansSelected,
+  );
+  const reservationRecommendations = useReservationRecommendations(
+    profile,
+    recommendationOptions,
+    !savingsPlansSelected,
+  );
+  const savingsPlans = useSavingsPlans(profile, startDate, endDate, savingsPlansSelected);
+  const savingsPlansRecommendations = useSavingsPlansRecommendations();
+  const savingsPlansGeneration = useStartSavingsPlansRecommendationGeneration();
+
+  const ssoExpired =
+    isSSOExpiredError(reservations.error) ||
+    isSSOExpiredError(reservationRecommendations.error) ||
+    isSSOExpiredError(savingsPlans.error) ||
+    isSSOExpiredError(savingsPlansRecommendations.error) ||
+    isSSOExpiredError(savingsPlansGeneration.error);
+
+  return {
+    savingsPlansSelected,
+    recommendationOptions,
+    reservations,
+    reservationRecommendations,
+    savingsPlans,
+    savingsPlansRecommendations,
+    savingsPlansGeneration,
+    ssoExpired,
+  };
+}
+
 export function ReservationPanel({ profile, region }: ReservationPanelProps) {
   // maxEndDate はマウント時の UTC 前日で固定する。日付を跨ぐと上限が古くなるが、
   // 表示中の範囲を勝手に変えないため再計算しない。
@@ -172,40 +255,28 @@ export function ReservationPanel({ profile, region }: ReservationPanelProps) {
   const [recommendationTerm, setRecommendationTerm] = useState('');
   const [recommendationPayment, setRecommendationPayment] = useState('');
   const [savingsPlansOptions, setSavingsPlansOptions] =
-    useState<SavingsPlansRecommendationQueryOptions>({
-      type: 'COMPUTE_SP',
-      lookback: '',
-      term: '',
-      payment: '',
-    });
+    useState<SavingsPlansRecommendationQueryOptions>(DEFAULT_SAVINGS_PLANS_RECOMMENDATION_OPTIONS);
 
-  const recommendationOptions = useMemo<ReservationRecommendationQueryOptions>(
-    () => ({
-      service,
-      lookback: recommendationLookback,
-      term: recommendationTerm,
-      payment: recommendationPayment,
-    }),
-    [service, recommendationLookback, recommendationTerm, recommendationPayment],
-  );
-
-  const reservations = useReservations(profile, region, {
+  const {
+    savingsPlansSelected,
+    recommendationOptions,
+    reservations,
+    reservationRecommendations,
+    savingsPlans,
+    savingsPlansRecommendations,
+    savingsPlansGeneration,
+    ssoExpired,
+  } = useReservationPanelQueries({
+    profile,
+    region,
     service,
     startDate,
     endDate,
     granularity,
+    recommendationLookback,
+    recommendationTerm,
+    recommendationPayment,
   });
-  const reservationRecommendations = useReservationRecommendations(profile, recommendationOptions);
-  const savingsPlans = useSavingsPlans(profile, startDate, endDate);
-  const savingsPlansRecommendations = useSavingsPlansRecommendations();
-  const savingsPlansGeneration = useStartSavingsPlansRecommendationGeneration();
-
-  const ssoExpired =
-    isSSOExpiredError(reservations.error) ||
-    isSSOExpiredError(reservationRecommendations.error) ||
-    isSSOExpiredError(savingsPlans.error) ||
-    isSSOExpiredError(savingsPlansRecommendations.error) ||
-    isSSOExpiredError(savingsPlansGeneration.error);
 
   const applyPreset = (days: number) => {
     const range = applyDatePreset(days, RESERVATION_END_OFFSET_DAYS);
@@ -246,23 +317,25 @@ export function ReservationPanel({ profile, region }: ReservationPanelProps) {
         onApplyPreset={applyPreset}
       />
 
-      <ReservationRITab
-        reservations={reservations}
-        recommendation={reservationRecommendations}
-        options={recommendationOptions}
-        onOptionsChange={updateRecommendationOptions}
-      />
-
-      <ReservationSavingsPlansSection
-        profile={profile}
-        summary={savingsPlans}
-        recommendation={{
-          recommendations: savingsPlansRecommendations,
-          generation: savingsPlansGeneration,
-        }}
-        options={savingsPlansOptions}
-        onOptionsChange={updateSavingsPlansOptions}
-      />
+      {savingsPlansSelected ? (
+        <ReservationSavingsPlansSection
+          profile={profile}
+          summary={savingsPlans}
+          recommendation={{
+            recommendations: savingsPlansRecommendations,
+            generation: savingsPlansGeneration,
+          }}
+          options={savingsPlansOptions}
+          onOptionsChange={updateSavingsPlansOptions}
+        />
+      ) : (
+        <ReservationRITab
+          reservations={reservations}
+          recommendation={reservationRecommendations}
+          options={recommendationOptions}
+          onOptionsChange={updateRecommendationOptions}
+        />
+      )}
     </div>
   );
 }

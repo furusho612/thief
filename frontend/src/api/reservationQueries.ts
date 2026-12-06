@@ -19,7 +19,12 @@ import {
   savingsPlansSummaryFromRaw,
 } from '../lib/reservationNormalize';
 
-export function useReservations(profile: string, region: string, opts: ReservationQueryOptions) {
+export function useReservations(
+  profile: string,
+  region: string,
+  opts: ReservationQueryOptions,
+  enabled = true,
+) {
   return useQuery({
     queryKey: [
       'aws',
@@ -32,23 +37,29 @@ export function useReservations(profile: string, region: string, opts: Reservati
       opts.granularity,
     ],
     queryFn: async () => reservationSummaryFromRaw(await getReservations(profile, region, opts)),
-    enabled: !!profile && !!region,
+    enabled: !!profile && !!region && enabled,
   });
 }
 
 // Savings Plans はサービスを横断するため、クエリキーに RI の service を含めない。
-export function useSavingsPlans(profile: string, startDate: string, endDate: string) {
+export function useSavingsPlans(
+  profile: string,
+  startDate: string,
+  endDate: string,
+  enabled = true,
+) {
   return useQuery({
     queryKey: ['aws', 'savings-plans', profile, startDate, endDate],
     queryFn: async () =>
       savingsPlansSummaryFromRaw(await getSavingsPlans(profile, startDate, endDate)),
-    enabled: !!profile,
+    enabled: !!profile && enabled,
   });
 }
 
 export function useReservationRecommendations(
   profile: string,
   opts: ReservationRecommendationQueryOptions,
+  enabled = true,
 ) {
   return useQuery({
     queryKey: [
@@ -62,7 +73,7 @@ export function useReservationRecommendations(
     ],
     queryFn: async () =>
       reservationRecommendationSummaryFromRaw(await getReservationRecommendations(profile, opts)),
-    enabled: !!profile && !!opts.service,
+    enabled: enabled && !!profile && !!opts.service,
   });
 }
 

@@ -3,6 +3,7 @@ import type {
   ReservationCoverageRow,
   ReservationUtilizationRow,
   ReservedInstanceRow,
+  SavingsPlansUtilizationDetailRow,
 } from '../types/reservation';
 import type { TimeseriesSeries } from './timeseries';
 
@@ -55,6 +56,17 @@ export function utilizationSeries(rows: readonly ReservationUtilizationRow[]): T
       v: row.utilizationPercentage,
     })),
   };
+}
+
+/** Savings Plans の使用率の行を ARN から引ける Map にする。同じ ARN は後の行で上書きする。 */
+export function savingsPlanUtilizationByArn(
+  details: readonly SavingsPlansUtilizationDetailRow[],
+): ReadonlyMap<string, SavingsPlansUtilizationDetailRow> {
+  const byArn = new Map<string, SavingsPlansUtilizationDetailRow>();
+  for (const detail of details) {
+    byArn.set(detail.arn, detail);
+  }
+  return byArn;
 }
 
 // 期限は API が返す終了日を優先する。EC2 は終了日を返すが、RDS、ElastiCache、
