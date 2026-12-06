@@ -27,7 +27,9 @@ API は 2 本を追加する。
 
 - 生成は非同期のため、開始と取得を別のエンドポイントに分ける。画面は生成の完了予定時刻を表示し、利用者が取得を再実行する。
 - 生成の開始は副作用があり、生成のたびに AWS 側の計算が走る。キャッシュせず、呼ぶたびに実行する。
-- 推奨の金額と率は、AWS が返す文字列をそのまま保持する。丸めると、AWS が示す削減額と画面の値が食い違うためである。
+- 行ごとの推奨の金額と率は、AWS が返す文字列をそのまま保持する。合計の削減額と削減率は、行の値を加算して小数 2 桁で表す。
+- `GetSavingsPlansPurchaseRecommendation` は `NextPageToken` を持つため、空になるまで取得して行を連結する。
+- キャッシュのキーには、既定値を適用した後の種類、対象期間、予約期間、支払い方式を使う。空文字と既定値が同じ結果になるためである。
 - 種類、対象期間、予約期間、支払い方式は列挙値で検証する。受け付けない値は 400 にする。種類は既定値を持たず、空文字はエラーにする。
 - 取得条件は構造体にまとめる。`code-style` の引数の上限 (6 個) を守るためである。
 - 新たに `ce:StartSavingsPlansPurchaseRecommendationGeneration` と `ce:GetSavingsPlansPurchaseRecommendation` の権限を要求する。利用者向けの記載は issue 0250 で CHANGES.md に行う。
@@ -42,6 +44,9 @@ API は 2 本を追加する。
 
 - [ ] FR-33 の受入基準「Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される」のうち、生成の開始と生成済みの推奨の取得ができる。画面は後続の issue で作る。
 - [ ] 種類、対象期間、予約期間、支払い方式に受け付けない値が来たとき、400 `BAD_REQUEST` を返す。
+- [ ] `NextPageToken` が返るとき、2 ページ目も取得して `Recommendations` を連結する。
+- [ ] 合計の削減額と削減率が、行の値の合計から計算される。
+- [ ] 既定値の空文字と明示値が同じキャッシュキーになる。
 - [ ] SSO のトークンが期限切れのとき、2 つのエンドポイントが 401 `SSO_TOKEN_EXPIRED` を返す。
 - [ ] 生成の開始は 2 回目も取得関数を呼び、キャッシュしない。取得は 2 回目にキャッシュから返る。
 - [ ] `cacheInvalidateExcluded` に `savings-plans-recommendations` が入る。
@@ -111,19 +116,19 @@ func GetSavingsPlansRecommendations(ctx context.Context, q SavingsPlansRecommend
 func parseSavingsPlansType(raw string) (cetypes.SupportedSavingsPlansType, error)
 ```
 
-対象期間、予約期間、支払い方式は issue 0248 の `parseLookbackPeriod`、`parseTermInYears`、`parsePaymentOption` を再利用する。
+対象期間、予約期間、支払い方式は issue 0248 の `parseLookbackPeriod`、`parseTermInYears`、`parsePaymentOption` を再利用する。API 層の検証とキャッシュキーの正規化には、4 つをまとめた `NormalizeSavingsPlansRecommendationOptions` を公開して使う。
 既定値は、対象期間 `THIRTY_DAYS`、予約期間 `ONE_YEAR`、支払い方式 `NO_UPFRONT` とする。
 
 変換は次の非公開関数に分ける。
 
 ```go
-func savingsPlansRecommendationSummary(q SavingsPlansRecommendationQuery, recommendation *cetypes.SavingsPlansPurchaseRecommendation) SavingsPlansRecommendationSummary
-func savingsPlansRecommendationResource(q SavingsPlansRecommendationQuery, detail cetypes.SavingsPlansPurchaseRecommendationDetail) SavingsPlansRecommendationResource
+func savingsPlansRecommendationSummary(recommendations []cetypes.SavingsPlansPurchaseRecommendation) SavingsPlansRecommendationSummary
+func savingsPlansRecommendationResource(detail cetypes.SavingsPlansPurchaseRecommendationDetail) SavingsPlansRecommendationResource
 ```
 
 `SavingsPlansRecommendationResource.InstanceFamily` は `SavingsPlansDetails.InstanceFamily` を使う。
 金額と率は、SDK の文字列をそのまま写す。nil は空文字にする。
-`recommendation` が nil のときは、`recommendations` を空配列にしたゼロ値のサマリーを返す。
+各ページの行を連結し、合計の削減額は行の `EstimatedMonthlySavingsAmount` を、合計削減率は合計削減額を合計 `EstimatedOnDemandCost` で割って求める。合計は小数 2 桁で表す。通貨は最初の空でない値を使う。
 
 ### API 層
 
@@ -196,6 +201,9 @@ export function getSavingsPlansRecommendations(profile: string, opts: SavingsPla
 - `savingsPlansRecommendationSummary` が、サマリーを写し、詳細が空と nil の両方で `recommendations` を空配列にする。
 - フェイクの Cost Explorer で、`StartSavingsPlansPurchaseRecommendationGeneration` に渡す 4 つの値を固定し、応答の ID と時刻を写す。
 - フェイクの Cost Explorer で、`GetSavingsPlansPurchaseRecommendation` に渡す 4 つの値を固定する。
+- `NextPageToken` を返すフェイクで、2 ページ目を取得して `Recommendations` を連結する。
+- 複数の行を持つ出力で、合計の削減額と削減率が行の値の合計から計算される。
+- `NormalizeSavingsPlansRecommendationOptions` が、空文字と明示値で同じ正規化値になり、不正値でエラーになる。
 
 `backend/internal/api/handlers_reservation_recommendation_test.go` に次を書く。
 
