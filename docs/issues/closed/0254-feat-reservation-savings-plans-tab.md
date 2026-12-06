@@ -1,6 +1,7 @@
 # Reservations に Savings Plans タブと購入済みごとの使用率を追加する
 
 - Created: 2026-12-07
+- Completed: 2026-12-07
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-tab
 
@@ -43,16 +44,16 @@ Savings Plans のタブでは、購入済みの一覧に使用率の列を追加
 
 ## 完了条件
 
-- [ ] サービス切替に `Savings Plans` が表示され、選ぶと Savings Plans のセクションだけが表示される。
-- [ ] RI のタブでは Savings Plans のセクションが表示されない。
-- [ ] RI のタブに、Subscription ID 単位の使用率の表が表示される。表には Subscription ID、インスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時、使用率、購入時間、実使用時間、未使用時間が並ぶ。
-- [ ] Savings Plans のタブの購入済み一覧に、使用率の列が表示される。
-- [ ] `Savings Plans` タブを選んでいる間は RI の取得と購入推奨を呼ばず、RI のタブを選んでいる間は Savings Plans の取得を呼ばない。
-- [ ] タブを切り替えても、選んだタブの内容が前のタブの値のまま残らない。
-- [ ] PRD の FR-33 と「決定した論点」が、Savings Plans を独立したタブに置く記述に同期している。
-- [ ] FR-33 の受入基準「購入済みの RI の Subscription ID 単位の使用率と、Savings Plans の ARN 単位の使用率が表示される」を満たす。
-- [ ] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
-- [ ] `mise run check` が成功する。
+- [x] サービス切替に `Savings Plans` が表示され、選ぶと Savings Plans のセクションだけが表示される。
+- [x] RI のタブでは Savings Plans のセクションが表示されない。
+- [x] RI のタブに、Subscription ID 単位の使用率の表が表示される。表には Subscription ID、インスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時、使用率、購入時間、実使用時間、未使用時間が並ぶ。
+- [x] Savings Plans のタブの購入済み一覧に、使用率の列が表示される。
+- [x] `Savings Plans` タブを選んでいる間は RI の取得と購入推奨を呼ばず、RI のタブを選んでいる間は Savings Plans の取得を呼ばない。
+- [x] タブを切り替えても、選んだタブの内容が前のタブの値のまま残らない。
+- [x] PRD の FR-33 と「決定した論点」が、Savings Plans を独立したタブに置く記述に同期している。
+- [x] FR-33 の受入基準「購入済みの RI の Subscription ID 単位の使用率と、Savings Plans の ARN 単位の使用率が表示される」を満たす。
+- [x] `CHANGES.md` の `## develop` に `[UPDATE]` を追記する。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
