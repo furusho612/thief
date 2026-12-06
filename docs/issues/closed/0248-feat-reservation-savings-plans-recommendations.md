@@ -1,6 +1,7 @@
 # RI の購入推奨を取得する API を追加する
 
 - Created: 2026-12-06
+- Completed: 2026-12-06
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-savings-plans-recommendations
 
@@ -45,16 +46,16 @@ API は 1 本を追加する。
 
 ## 完了条件
 
-- [ ] FR-33 の受入基準「RI の購入推奨を開くと、推奨する購入数、推定月額コスト、推定月額の削減額が表示される」のうち、4 サービスの RI の購入推奨を取得できる。画面は後続の issue で作る。
-- [ ] `service`、対象期間、予約期間、支払い方式に受け付けない値が来たとき、400 `BAD_REQUEST` を返す。
-- [ ] `NextPageToken` が返るとき、2 ページ目も取得して `Recommendations` を連結する。
-- [ ] 合計の削減額と削減率が、行の値の合計から計算される。
-- [ ] 既定値の空文字と明示値が同じキャッシュキーになる。
-- [ ] SSO のトークンが期限切れのとき、401 `SSO_TOKEN_EXPIRED` を返す。
-- [ ] 同じ条件の 2 回目の取得がキャッシュから返り、`cacheInvalidateExcluded` に `reservation-recommendations` が入る。
-- [ ] backend の 2 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
-- [ ] 推奨が空のとき、`recommendations` が `null` ではなく空配列になる。
-- [ ] `mise run check` が成功する。
+- [x] FR-33 の受入基準「RI の購入推奨を開くと、推奨する購入数、推定月額コスト、推定月額の削減額が表示される」のうち、4 サービスの RI の購入推奨を取得できる。画面は後続の issue で作る。
+- [x] `service`、対象期間、予約期間、支払い方式に受け付けない値が来たとき、400 `BAD_REQUEST` を返す。
+- [x] `NextPageToken` が返るとき、2 ページ目も取得して `Recommendations` を連結する。
+- [x] 合計の削減額と削減率が、行の値の合計から計算される。
+- [x] 既定値の空文字と明示値が同じキャッシュキーになる。
+- [x] SSO のトークンが期限切れのとき、401 `SSO_TOKEN_EXPIRED` を返す。
+- [x] 同じ条件の 2 回目の取得がキャッシュから返り、`cacheInvalidateExcluded` に `reservation-recommendations` が入る。
+- [x] backend の 2 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
+- [x] 推奨が空のとき、`recommendations` が `null` ではなく空配列になる。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
