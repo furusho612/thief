@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCost, getReservations, getSavingsPlans } from './endpoints';
+import {
+  getCost,
+  getReservationRecommendations,
+  getReservations,
+  getSavingsPlans,
+} from './endpoints';
 
 // fetch に渡された URL を取り出して検証する。buildUrl (client.ts の非公開関数) を
 // 直接呼べないため、実際に組み立てられた URL を fetch の引数から観測する。
@@ -100,6 +105,28 @@ describe('getSavingsPlans', () => {
     expect(url.searchParams.get('start')).toBe('2026-11-01');
     expect(url.searchParams.get('end')).toBe('2026-12-01');
     // Cost Explorer はグローバルなサービスで、backend も受け取らない。
+    expect(url.searchParams.has('region')).toBe(false);
+  });
+});
+
+describe('getReservationRecommendations', () => {
+  it('パスとクエリパラメータを組み立てる', async () => {
+    const fetchMock = stubFetch();
+
+    await getReservationRecommendations('test-profile', {
+      service: 'opensearch',
+      lookback: 'SIXTY_DAYS',
+      term: 'THREE_YEARS',
+      payment: 'ALL_UPFRONT',
+    });
+
+    const url = requestedUrl(fetchMock);
+    expect(url.pathname).toBe('/api/aws/profiles/test-profile/reservations/recommendations');
+    expect(url.searchParams.get('service')).toBe('opensearch');
+    expect(url.searchParams.get('lookback')).toBe('SIXTY_DAYS');
+    expect(url.searchParams.get('term')).toBe('THREE_YEARS');
+    expect(url.searchParams.get('payment')).toBe('ALL_UPFRONT');
+    // 購入推奨はアカウント全体の値で、backend もリージョンを受け取らない。
     expect(url.searchParams.has('region')).toBe(false);
   });
 });

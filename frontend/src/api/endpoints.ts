@@ -19,6 +19,7 @@ import type {
   ELBTargetHealthRaw,
   ForecastRaw,
   PriceTableRaw,
+  ReservationRecommendationSummaryRaw,
   ReservationSummaryRaw,
   SavingsPlansSummaryRaw,
   RDSClusterParameterGroupRaw,
@@ -230,6 +231,31 @@ export function getSavingsPlans(
   return apiGet<SavingsPlansSummaryRaw>(
     `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans`,
     { start: startDate, end: endDate },
+  );
+}
+
+// RI の購入推奨を取得する。lookback は対象期間 (SEVEN_DAYS / THIRTY_DAYS / SIXTY_DAYS)、
+// term は予約期間 (ONE_YEAR / THREE_YEARS)、payment は支払い方式
+// (NO_UPFRONT / PARTIAL_UPFRONT / ALL_UPFRONT)。空文字は backend が既定値を使う。
+export interface ReservationRecommendationQueryOptions {
+  service: string;
+  lookback: string;
+  term: string;
+  payment: string;
+}
+
+export function getReservationRecommendations(
+  profile: string,
+  opts: ReservationRecommendationQueryOptions,
+): Promise<ReservationRecommendationSummaryRaw> {
+  return apiGet<ReservationRecommendationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/reservations/recommendations`,
+    {
+      service: opts.service,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+    },
   );
 }
 

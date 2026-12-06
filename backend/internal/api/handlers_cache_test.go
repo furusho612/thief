@@ -10,7 +10,7 @@ import (
 
 // knownCacheKeySegments は実装時点 (2026-07-26) の既知のキャッシュキー第 1 セグメント全種と
 // その分類期待値。全種は `grep -roh 'cacheKey("[a-z0-9-]*"' backend/ | sort -u` で抽出する
-// (issue 0246 で追加・登録した時点で 70 種)。owner は破棄する view、空文字は除外集合
+// (issue 0248 で追加・登録した時点で 71 種)。owner は破棄する view、空文字は除外集合
 // (どの view も破棄しない)。
 // 新しいセグメントを追加したら、このテーブルに分類期待値を追記する。
 var knownCacheKeySegments = []struct {
@@ -74,6 +74,7 @@ var knownCacheKeySegments = []struct {
 	{seg: "rds-cluster-parameters", owner: "aws"},
 	{seg: "rds-parameters", owner: "aws"},
 	{seg: "regions", owner: ""},
+	{seg: "reservation-recommendations", owner: ""},
 	{seg: "reservations", owner: ""},
 	{seg: "s3", owner: "aws"},
 	{seg: "s3-objects", owner: "aws"},
@@ -91,8 +92,8 @@ var knownCacheKeySegments = []struct {
 
 // TestViewOwnsCacheKey は既知のキャッシュキー第 1 セグメント全種の分類を固定する。
 func TestViewOwnsCacheKey(t *testing.T) {
-	// 抽出コマンドの結果 (70 種) とテーブルのケース数が一致することを固定する。
-	const wantSegments = 70
+	// 抽出コマンドの結果 (71 種) とテーブルのケース数が一致することを固定する。
+	const wantSegments = 71
 	if len(knownCacheKeySegments) != wantSegments {
 		t.Fatalf("known segments = %d, want %d (update the table when cacheKey segments change)",
 			len(knownCacheKeySegments), wantSegments)

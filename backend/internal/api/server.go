@@ -60,6 +60,9 @@ type Server struct {
 	// ec2Resources と同じく、テストで実 AWS へ接続せずに差し替えられるよう関数として持つ。
 	reservationSummary  func(ctx context.Context, q awsinternal.ReservationQuery) (awsinternal.ReservationSummary, error)
 	savingsPlansSummary func(ctx context.Context, profile, start, end string) (awsinternal.SavingsPlansSummary, error)
+	// reservationRecommendations は RI の購入推奨の取得関数。上の 2 つと同じく、
+	// テストで実 AWS へ接続せずに差し替えられるよう関数として持つ。
+	reservationRecommendations func(ctx context.Context, q awsinternal.ReservationRecommendationQuery) (awsinternal.ReservationRecommendationSummary, error)
 
 	// startSSMSession / executeECSCommand / openDataChannel / terminateSSMSession は EC2 Session と
 	// ECS Exec のセッションの確立と終了に使う関数。テストで実 AWS へ接続せずに差し替えられるよう、
@@ -90,25 +93,26 @@ type Server struct {
 // if projectID is empty or ADC fails, BigQuery endpoints return 503.
 func NewServer(ctx context.Context, cfg *config.Config) (*Server, error) {
 	s := &Server{
-		cfg:                 cfg,
-		allowedHosts:        allowedHostsFromConfig(cfg),
-		resourceCache:       cache.New[any](5 * time.Minute),
-		ssoLoginSessions:    newSSOLoginSessionStore(),
-		ssoLogin:            defaultSSOLoginDeps(),
-		ddLoginSessions:     newDatadogLoginSessionStore(),
-		ddAuth:              defaultDatadogAuthDeps(),
-		ec2Resources:        awsinternal.ListEC2Resources,
-		s3Objects:           awsinternal.ListS3Objects,
-		gcsObjects:          gcp.ListObjects,
-		ecsTaskCountSeries:  awsinternal.ListECSTaskCountSeries,
-		reservationSummary:  awsinternal.GetReservationSummary,
-		savingsPlansSummary: awsinternal.GetSavingsPlansSummary,
-		startSSMSession:     awsinternal.StartSSMSession,
-		executeECSCommand:   awsinternal.ExecuteECSCommand,
-		openDataChannel:     session.OpenDataChannel,
-		terminateSSMSession: awsinternal.TerminateSSMSession,
-		accessLogs:          defaultAccessLogDeps(),
-		accessLogJobs:       newAccessLogJobStore(),
+		cfg:                        cfg,
+		allowedHosts:               allowedHostsFromConfig(cfg),
+		resourceCache:              cache.New[any](5 * time.Minute),
+		ssoLoginSessions:           newSSOLoginSessionStore(),
+		ssoLogin:                   defaultSSOLoginDeps(),
+		ddLoginSessions:            newDatadogLoginSessionStore(),
+		ddAuth:                     defaultDatadogAuthDeps(),
+		ec2Resources:               awsinternal.ListEC2Resources,
+		s3Objects:                  awsinternal.ListS3Objects,
+		gcsObjects:                 gcp.ListObjects,
+		ecsTaskCountSeries:         awsinternal.ListECSTaskCountSeries,
+		reservationSummary:         awsinternal.GetReservationSummary,
+		savingsPlansSummary:        awsinternal.GetSavingsPlansSummary,
+		reservationRecommendations: awsinternal.GetReservationRecommendations,
+		startSSMSession:            awsinternal.StartSSMSession,
+		executeECSCommand:          awsinternal.ExecuteECSCommand,
+		openDataChannel:            session.OpenDataChannel,
+		terminateSSMSession:        awsinternal.TerminateSSMSession,
+		accessLogs:                 defaultAccessLogDeps(),
+		accessLogJobs:              newAccessLogJobStore(),
 	}
 
 	// BigQuery: try to initialise but don't fail server startup.

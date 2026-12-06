@@ -319,6 +319,11 @@ region = ap-northeast-1
 			path:   "/api/aws/profiles/" + profile + "/savings-plans",
 			handle: (*Server).handleSavingsPlans,
 		},
+		{
+			name:   "reservation recommendations",
+			path:   "/api/aws/profiles/" + profile + "/reservations/recommendations?service=ec2",
+			handle: (*Server).handleReservationRecommendations,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -327,6 +332,7 @@ region = ap-northeast-1
 			// 検出されるため、AWS への実リクエストは発生しない。
 			s.reservationSummary = awsinternal.GetReservationSummary
 			s.savingsPlansSummary = awsinternal.GetSavingsPlansSummary
+			s.reservationRecommendations = awsinternal.GetReservationRecommendations
 
 			r := httptest.NewRequest(http.MethodGet, tt.path, nil)
 			r.SetPathValue("profile", profile)

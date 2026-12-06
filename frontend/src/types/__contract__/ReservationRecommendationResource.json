@@ -1,0 +1,14 @@
+{
+  "service": "s1",
+  "account_scope": "s2",
+  "lookback_period_in_days": "s3",
+  "payment_option": "s4",
+  "term_in_years": "s5",
+  "instance_type": "s6",
+  "recommended_count": "s7",
+  "estimated_monthly_cost": "s8",
+  "estimated_monthly_on_demand_cost": "s9",
+  "estimated_monthly_savings": "s10",
+  "estimated_savings_percentage": "s11",
+  "currency_code": "s12"
+}

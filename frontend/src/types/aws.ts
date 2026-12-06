@@ -1105,6 +1105,30 @@ export interface SavingsPlanResourceRaw {
   description: string;
 }
 
+// RI の購入推奨。金額と率は AWS が返す文字列をそのまま保持する。
+export interface ReservationRecommendationSummaryRaw {
+  service: string;
+  currency_code: string;
+  total_estimated_monthly_savings_amount: string;
+  total_estimated_monthly_savings_percentage: string;
+  recommendations: ReservationRecommendationResourceRaw[];
+}
+
+export interface ReservationRecommendationResourceRaw {
+  service: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  instance_type: string;
+  recommended_count: string;
+  estimated_monthly_cost: string;
+  estimated_monthly_on_demand_cost: string;
+  estimated_monthly_savings: string;
+  estimated_savings_percentage: string;
+  currency_code: string;
+}
+
 // ============================================================
 // CloudFormation
 // ============================================================
