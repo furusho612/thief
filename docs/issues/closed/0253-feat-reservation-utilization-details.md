@@ -1,6 +1,7 @@
 # 購入済みの RI と Savings Plans ごとの使用率を取得する API を追加する
 
 - Created: 2026-12-07
+- Completed: 2026-12-07
 - Model: DeepSeek V4.1 Flash
 - Branch: feature/reservation-utilization-details
 
@@ -42,14 +43,14 @@ FR-33 のうち、購入済みの RI と Savings Plans の 1 件ごとの使用�
 
 ## 完了条件
 
-- [ ] `ReservationSummary` に、RI の 1 件ごとの使用率の一覧が入る。
-- [ ] 一覧の各要素が、Subscription ID、インスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時、使用率、購入時間、実使用時間、未使用時間を返す。
-- [ ] `SavingsPlansSummary` に、Savings Plans の 1 件ごとの使用率の一覧が入る。
-- [ ] 一覧の各要素が、ARN、使用率、合計コミットメント、使用済みコミットメント、未使用コミットメント、純節約額を返す。
-- [ ] 取得結果が空のとき、どちらの一覧も `null` ではなく空配列になる。
-- [ ] `Attributes` のキーの大文字小文字が違っても、値を取り出せる。
-- [ ] backend の 2 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
-- [ ] `mise run check` が成功する。
+- [x] `ReservationSummary` に、RI の 1 件ごとの使用率の一覧が入る。
+- [x] 一覧の各要素が、Subscription ID、インスタンスタイプ、台数、スコープ、プラットフォーム、開始日時、終了日時、使用率、購入時間、実使用時間、未使用時間を返す。
+- [x] `SavingsPlansSummary` に、Savings Plans の 1 件ごとの使用率の一覧が入る。
+- [x] 一覧の各要素が、ARN、使用率、合計コミットメント、使用済みコミットメント、未使用コミットメント、純節約額を返す。
+- [x] 取得結果が空のとき、どちらの一覧も `null` ではなく空配列になる。
+- [x] `Attributes` のキーの大文字小文字が違っても、値を取り出せる。
+- [x] backend の 2 つの型が contract の Registry に入り、golden JSON と frontend の Raw 型が一致する。
+- [x] `mise run check` が成功する。
 
 ## 解決方法
 
