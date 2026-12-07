@@ -115,6 +115,24 @@ describe('Sidebar SvcItem (キャッシュ読み取り専用)', () => {
     expect(queryFnErrors).toHaveLength(0);
   });
 
+  it('Reservations の項目にアイコンを表示する', () => {
+    const { container } = renderWithQC(
+      <Sidebar
+        profile="test"
+        region="ap-northeast-1"
+        profiles={[{ name: 'test' }]}
+        onRegionChange={() => {}}
+        activeService="ec2"
+        onService={() => {}}
+      />,
+    );
+    const reservations = Array.from(container.querySelectorAll('.nav-item')).find(
+      (el) => el.getAttribute('title') === 'Reservations',
+    );
+    expect(reservations).not.toBeUndefined();
+    expect(reservations!.querySelector('.svc-icon svg')).not.toBeNull();
+  });
+
   it('他所で埋まったキャッシュを読み取ってバッジ件数に反映し、自身では fetch しない', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     qc.setQueryData(['aws', 'ec2', 'test', 'ap-northeast-1'], [{}, {}, {}]);

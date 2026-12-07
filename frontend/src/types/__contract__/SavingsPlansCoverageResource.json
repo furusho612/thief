@@ -1,0 +1,8 @@
+{
+  "service": "s1",
+  "time_period": "s2",
+  "coverage_percentage": 3.5,
+  "spend_covered_by_savings_plans": 4.5,
+  "on_demand_cost": 5.5,
+  "total_cost": 6.5
+}

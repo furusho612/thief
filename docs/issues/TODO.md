@@ -1,3 +1,8 @@
+- [x] AWS ビューのサイドバーで Reservations にアイコンを表示する (docs/issues/closed/0257)
+- [x] AWS の RI / SP の購入状況、カバレッジ、使用率を可視化する (docs/issues/closed/0250)
+    - EC2 / RDS / ElastiCache / OpenSearch の 4 サービスを切り替えて表示する
+    - 購入済みの一覧、カバレッジ、使用率、購入推奨を表示する
+    - 購入状況は購入済み一覧と購入推奨の両方、SP は独立したタブとサービス別カバレッジとする
 - [x] Google Cloud Logging のサービス追加
     - 期間指定、Live Tail でログの可視化ができるようにする
     - ログのフィルターができるようにする

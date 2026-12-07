@@ -1,0 +1,22 @@
+{
+  "service": "s1",
+  "currency_code": "s2",
+  "total_estimated_monthly_savings_amount": "s3",
+  "total_estimated_monthly_savings_percentage": "s4",
+  "recommendations": [
+    {
+      "service": "s5",
+      "account_scope": "s6",
+      "lookback_period_in_days": "s7",
+      "payment_option": "s8",
+      "term_in_years": "s9",
+      "instance_type": "s10",
+      "recommended_count": "s11",
+      "estimated_monthly_cost": "s12",
+      "estimated_monthly_on_demand_cost": "s13",
+      "estimated_monthly_savings": "s14",
+      "estimated_savings_percentage": "s15",
+      "currency_code": "s16"
+    }
+  ]
+}

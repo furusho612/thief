@@ -3,7 +3,7 @@
 // (CostChart と同じ関心の分離)。色の固定順割当と Other 集約は lib/timeseries.ts。
 import ReactECharts from 'echarts-for-react';
 import { useTweaks } from '../../hooks/useTweaks';
-import { THEME_TEXT_COLOR } from './chartTheme';
+import { CHART_FONT_FAMILY, CHART_SPLIT_LINE, THEME_TEXT_COLOR } from './chartTheme';
 import {
   collapseSeries,
   DEFAULT_MAX_SERIES,
@@ -55,7 +55,7 @@ export function TimeseriesChart({
 
   const option = {
     backgroundColor: 'transparent',
-    textStyle: { color: textColor, fontFamily: 'var(--font-sans)' },
+    textStyle: { color: textColor, fontFamily: CHART_FONT_FAMILY },
     color: seriesColors(shown),
     grid: { left: 56, right: 16, top: 24, bottom: 48 },
     // ホバーは常に有効にする。点の値を読めないグラフは概形しか伝えられない。
@@ -79,7 +79,7 @@ export function TimeseriesChart({
     yAxis: {
       type: 'value',
       axisLabel: { color: textColor, formatter: (v: number) => format(v) },
-      splitLine: { lineStyle: { color: tweaks.theme === 'dark' ? '#35353c' : '#e4e4e8' } },
+      splitLine: { lineStyle: { color: CHART_SPLIT_LINE[tweaks.theme] } },
     },
     // 線分を持てない孤立点 (点が 1 つだけの系列や、欠測に挟まれた点) にだけ marker を描く。
     // 系列既定を symbol: 'none' にしたうえで showSymbol: true を指定し、孤立点のデータ項目

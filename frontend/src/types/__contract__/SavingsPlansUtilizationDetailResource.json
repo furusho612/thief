@@ -1,0 +1,8 @@
+{
+  "arn": "s1",
+  "utilization_percentage": 2.5,
+  "total_commitment": 3.5,
+  "used_commitment": 4.5,
+  "unused_commitment": 5.5,
+  "net_savings": 6.5
+}

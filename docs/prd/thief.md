@@ -90,7 +90,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 | --- | --- | --- |
 | 品質ゲートの通過 | fmt、lint、vuln、test がすべて成功する | リポジトリのルートで `mise run check` を実行し、終了コードが 0 であることを確認する |
 | backend と frontend の型契約の一致 | 不一致 0 件 | `frontend/` で `npm run lint` を実行する。`frontend/src/types/contract.check.ts` の型検査が失敗しないことを確認する |
-| AWS サービスの網羅 | `frontend/src/lib/serviceMeta.ts` の `SERVICES` にある 25 サービスすべてに、一覧の表示先がある | `SERVICES` の各 key が、`SERVICE_TO_PATH` の対応先か、専用ビュー (athena、cloudwatchlogs、costexplorer、pricing、accesslogs) のどちらかを持つことをコードで確認する |
+| AWS サービスの網羅 | `frontend/src/lib/serviceMeta.ts` の `SERVICES` にある 26 サービスすべてに、一覧の表示先がある | `SERVICES` の各 key が、`SERVICE_TO_PATH` の対応先か、専用ビュー (athena、cloudwatchlogs、costexplorer、pricing、accesslogs、reservations) のどちらかを持つことをコードで確認する |
 | CLI の一覧コマンドの存在 | FR-10 の表の一覧コマンドが 27 個すべて存在する。Web にだけある機能 (Pricing、分割表示など) は対象外とする | 表の各コマンドに `--help` を付けて実行し、終了コードが 0 で、出力の `Usage:` の次の行が、前後の空白を除いたとき表のコマンドで始まることを確認する |
 | TUI の AWS サービスの網羅 | TUI の第 1 段階の完了時に、FR-29 の対象サービス 19 個の ID すべてに TUI の一覧がある。2026-10-26 時点で 19 個すべてにある (issue 0219 から 0223) | `backend/internal/cli/tui.go` で `tui.Deps` を組み立てる処理を関数に切り出し、AWS プロバイダーの `Services` の各要素の `ID()` の集合が FR-29 に挙げた 19 個の ID の集合と一致することをテストで確認する (`newTUIDeps` と `backend/internal/cli/tui_test.go`。2026-10-26 時点の期待値は 19 個すべてである)。各要素の `Load` が、Web UI の同じ一覧のハンドラ (`backend/internal/api/handlers_aws.go`) が使う `backend/internal/aws/` の関数 (`ListEC2Resources`、`ListSSMParameters`、`ListCFNStacks`、`ListSecretResources` など。名前はサービスごとに異なり、CLI だけが使う `ListSSMParameterInfos` や `ListCfnStackSummaries` ではない) を呼ぶことと、列、Overview、Tags の一致は、FR-29 の受け入れ基準の一覧関数の項目と列の項目で確認する |
 | TUI の非 AWS プロバイダーの網羅 | FR-31 の 9 サービスすべてに TUI の一覧がある。2026-10-27 時点で 9 個すべてにある (issue 0234) | `newTUIDeps` の `Providers` の `Services` の各要素の `ID()` の集合が、Google Cloud の 4 個、Datadog の 3 個、TiDB Cloud の 2 個の ID の集合と一致することを `backend/internal/cli/tui_test.go` で確認する |
@@ -112,7 +112,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 | UC-3 | SSO トークンの期限切れ | 一覧の取得で期限切れを知り、その場でデバイス認可を完了して一覧を再表示する | FR-9 |
 | UC-4 | 設定値の確認と修正 | Secrets Manager か Parameter Store の値を開き、確認のうえ上書きする | FR-5 |
 | UC-5 | オブジェクトの確認と差し替え | S3 か GCS のオブジェクトを一覧し、プレビュー、ダウンロード、アップロード、テキストの編集、SQL 検索を行う | FR-6、FR-17、FR-20 |
-| UC-6 | コストの把握 | AWS、Datadog、TiDB Cloud のコストを確認する。AWS は集計表の CSV 出力と、CLI での予測も使う | FR-11、FR-21、FR-22、FR-23、FR-24 |
+| UC-6 | コストの把握 | AWS、Datadog、TiDB Cloud のコストを確認する。AWS は集計表の CSV 出力と、CLI での予測も使う | FR-11、FR-21、FR-22、FR-23、FR-24、FR-33 |
 | UC-7 | 料金の比較 | AWS の料金をインスタンスタイプ、ファミリ、購入方式で絞り込んで比べ、行と数量を選んで月額の見積もりを出す | FR-12 |
 | UC-8 | ログとデータの調査 | Athena、BigQuery で読み取りの SQL を実行し、CloudWatch Logs、Cloud Logging で期間とフィルタを指定してログを検索し、Live Tail で追う。よく使うクエリを保存して呼び出す | FR-13、FR-14、FR-15、FR-16、FR-18、FR-19 |
 | UC-9 | Google Cloud のリソース確認 | プロジェクトを選び、Cloud Run、GCS、IAM、サービスアカウントを一覧する | FR-20 |
@@ -127,7 +127,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 
 ### やること
 
-- AWS の 25 サービス (`frontend/src/lib/serviceMeta.ts` `SERVICES`) の一覧と詳細の閲覧
+- AWS の 26 サービス (`frontend/src/lib/serviceMeta.ts` `SERVICES`) の一覧と詳細の閲覧
 - ALB、CloudFront、WAF のアクセスログを、アクセス元の IP とリクエスト URI で集計する (FR-32)
 - Google Cloud の 6 サービス (`GCP_SERVICES`) の一覧と詳細の閲覧
 - Datadog のコスト、ダッシュボード、メトリクスの閲覧
@@ -165,6 +165,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 優先度は材料に記録が無い。
 本 PRD では、起草者が次の基準で付け、2026-10-02 に開発者が確認した。
 2026-10-23 に追加した FR-29 と FR-30 の Must は、TUI の追加の決定 (「決定した論点」) に基づいて起草者が付けたものであり、開発者の確認は未了である。
+2026-12-06 に追加した FR-33 の Must は、利用者の要望に基づいて起草者が付けたものであり、開発者の確認は未了である。
 
 - **Must**：欠けると UC の主目的が果たせない機能
 - **Should**：UC の主目的は果たせるが、手間が増える機能
@@ -191,7 +192,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 
 **FR-2 AWS サービスのリソース一覧** (Must)
 
-- サイドバーに 25 サービスを 10 カテゴリで表示する (`AWS_SERVICE_GROUPS`)。
+- サイドバーに 26 サービスを 10 カテゴリで表示する (`AWS_SERVICE_GROUPS`)。
 - 従属するリソース (パラメータ、イメージ、ターゲット、イベントなど) は一覧に載せず、FR-3 の Drawer で取得する (`docs/adr/0016-list-free-fields-lazy-drawer.md`)。
 - 一覧の列のために項目ごとに追加の API を呼ぶサービス (WAF の Rules と Associated、IAM の MFA、グループ、ポリシー) は、呼び出しの同時実行数を 10 に制限する (`backend/internal/aws/waf.go` `wafACLConcurrency`、`backend/internal/aws/iam.go` `iamDetailConcurrency`)。
   S3 もバケットごとに Region、Public、Encryption の列のための API を呼ぶ (`backend/internal/aws/s3.go`、同時実行数 30)。
@@ -203,7 +204,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 
 受け入れ基準:
 
-- サイドバーに表示されるサービスの数が 25 である。
+- サイドバーに表示されるサービスの数が 26 である。
 - 一覧を開いていないサービスのバッジは、件数を表示しない。
 - ECS の一覧を開くと、クラスタごとの稼働タスク数のグラフ (Tasks per cluster) が表示される。
 
@@ -384,11 +385,11 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
   共通のフラグ `-p/--profile` と `-r/--region` で、起動時のプロファイルとリージョンを指定できる。
 - TUI は API サーバ (`thief server`) を経由せず、CLI と同じ取得層 (`backend/internal/aws/`) をプロセス内で直接呼ぶ (ADR 0033)。
   利用者は TUI のために API サーバとブラウザを起動しなくてよい。
-- 第 1 段階の対象サービスは、Web UI の AWS のサイドバー (FR-2) にある 25 サービスのうち、一覧のビューを持つ 20 サービスとする。
+- 第 1 段階の対象サービスは、Web UI の AWS のサイドバー (FR-2) にある 26 サービスのうち、一覧のビューを持つ 20 サービスとする。
   ID と名前は、`ec2` (EC2)、`lambda` (Lambda)、`ecr` (ECR)、`ecs` (ECS)、`s3` (S3)、`rds` (RDS)、`dynamo` (DynamoDB)、`cache` (ElastiCache)、`elb` (ELB)、`cloudfront` (CloudFront)、`apigw` (API Gateway)、`natgw` (NAT Gateway)、`kinesis` (Kinesis)、`opensearch` (OpenSearch)、`sqs` (SQS)、`iam` (IAM)、`waf` (WAF)、`secrets` (Secrets Manager)、`ssm` (Parameter Store)、`cfn` (CloudFormation) である (ID は `frontend/src/lib/serviceMeta.ts` の `SERVICE_TO_PATH` のキー、名前は同じファイルの `SERVICES` の `name`)。
   2026-10-23 時点のプロトタイプは `ec2` だけを持ち、残りの 18 サービスは issue 0219 から 0223 で足して 2026-10-26 時点で 19 サービスが揃っている (「決定した論点」)。
   2026-11-17 に Amazon OpenSearch Service を加えて 20 サービスになった。
-  専用のビューを持つ 4 サービス (Athena、CloudWatch Logs、Cost Explorer、Pricing) は対象に含めない (「スコープ」)。
+  専用のビューを持つ 6 サービス (Athena、CloudWatch Logs、Cost Explorer、Pricing、Access Logs、Reservations) は対象に含めない (「スコープ」)。
   サービスは `S` のキーで開く選択肢から切り替える。
 - 画面は、ヘッダ (サービス名、プロファイル、リージョン、取得中の表示)、一覧、Drawer、通知行、キー操作のヒントの行からなる。
   一覧と Drawer は左右に並べ、`tab` で操作の対象を切り替える。
@@ -643,6 +644,33 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 - フィルタを入力せずに EC2 の On-Demand (約 780 行、issue 0061 の実測) を開いたとき、DOM に描画された行数が全行数より少ない。
 - EC2 の料金のキャッシュのファイルがある状態で、端末をネットワークから切り離して backend を再起動し、ブラウザを再読み込みしてから EC2 の料金を開くと、料金が表示される。
 
+**FR-33 AWS の RI と Savings Plans の状況** (Must)
+
+- AWS ビューの Cloud Financial Management グループに `Reservations` を置く。
+  一覧型のサービスではなく、専用のビューを描画する。
+- EC2、RDS、ElastiCache、OpenSearch の 4 サービスを切り替えて表示する。
+- 各サービスについて、購入済みのリザーブドインスタンスの一覧、カバレッジ、使用率、購入推奨を表示する。
+  FR-12 の料金表示とは別に、保有している予約の状況を扱う。
+- 購入済みのリザーブドインスタンスの一覧は、種類、数量、状態、開始日、期限、支払い方式を表示する。
+  期限は、API が返す終了日を使い、終了日を返さないサービスでは開始日と予約期間から算出する。
+- Savings Plans はサービスを横断するため、4 サービスの切替とは別のタブに、購入済みの一覧、全体の使用率、サービス別のカバレッジ、購入推奨を表示する。
+- 購入済みの RI と Savings Plans について、1 件ごとの使用率を表示する。RI は Subscription ID 単位、Savings Plans は ARN 単位で示す。
+- カバレッジと使用率の対象期間と粒度は、FR-11 と同じ選択肢を持つ。
+- 購入推奨は、対象期間、予約期間 (1 年 / 3 年)、支払い方式を指定して表示する。
+  推奨には、推奨する購入数または時間あたりのコミットメント、推定月額コスト、推定月額の削減額を表示する。
+
+受け入れ基準:
+
+- `Reservations` を開くと、EC2 の購入済み RI の件数、カバレッジ率、使用率が表示される。
+- サービスを切り替えると、購入済み RI、カバレッジ、使用率、購入推奨が、選んだサービスの値に切り替わる。
+- 購入済みの RI の一覧に、種類、数量、状態、開始日、期限、支払い方式が表示される。
+- EC2 の購入済み RI の期限が、API が返す終了日になる。
+- RDS、ElastiCache、OpenSearch の購入済み RI の期限が、開始日と予約期間から算出した日付になる。
+- Savings Plans のタブに、購入済み Savings Plans の件数、全体の使用率、サービス別のカバレッジの内訳が表示される。
+- 購入済みの RI の Subscription ID 単位の使用率と、Savings Plans の ARN 単位の使用率が表示される。
+- RI の購入推奨を開くと、推奨する購入数、推定月額コスト、推定月額の削減額が表示される。
+- Savings Plans の購入推奨の生成を要求すると、生成の完了後に、推奨する時間あたりのコミットメントと推定月額の削減額が表示される。
+
 **FR-13 Athena** (Must)
 
 - カタログ、データベース、テーブル、ワークグループを選んでクエリを実行し、結果を表示する。
@@ -856,7 +884,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 **FR-28 キャッシュの破棄と再取得 (Refresh)** (Should)
 
 - トップバーの Refresh で、表示中のビュー (AWS、Google Cloud、Datadog、TiDB Cloud のいずれか) の backend のキャッシュを破棄してから、画面のデータを取得し直す (`frontend/src/lib/refreshView.ts`、`POST /api/cache/invalidate`)。
-- コスト (`cost`、`cost-forecast`)、リージョンの一覧 (`regions`)、Google Cloud のプロジェクトの一覧 (`gcp-projects`)、DynamoDB の Items (`dynamo-items`) のキャッシュは破棄しない (`backend/internal/api/handlers_cache.go` `cacheInvalidateExcluded`)。
+- コスト (`cost`、`cost-forecast`)、RI と Savings Plans (`reservations`、`savings-plans`)、リージョンの一覧 (`regions`)、Google Cloud のプロジェクトの一覧 (`gcp-projects`)、DynamoDB の Items (`dynamo-items`) のキャッシュは破棄しない (`backend/internal/api/handlers_cache.go` `cacheInvalidateExcluded`)。
 
 受け入れ基準:
 
@@ -869,7 +897,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 
 - backend はリソースの取得結果をメモリにキャッシュする。
   期限は 1 時間、リージョンの一覧と Google Cloud のプロジェクトの一覧は 24 時間、CloudFormation のスタックのイベントは 30 秒とする (`backend/internal/api/server.go` `cacheTTL`、`regionsCacheTTL`、`backend/internal/api/handlers_gcp.go`、`backend/internal/api/handlers_aws.go` `cfnEventsCacheTTL`)。
-  Cost Explorer のコストと予測も同じメモリのキャッシュ (期限 1 時間) に載るが、Refresh では破棄しない (FR-28)。
+  Cost Explorer のコストと予測、RI と Savings Plans の状況も同じメモリのキャッシュ (期限 1 時間) に載るが、Refresh では破棄しない (FR-28)。
   EC2 Spot を除く料金 (FR-12) は、このメモリのキャッシュではなく、期限の無いファイルのキャッシュに置く (`backend/internal/pricecache/pricecache.go`)。
   EC2 Spot の料金はどちらのキャッシュにも置かず、表示のたびに取得する (`backend/internal/api/handlers_pricing.go`)。
 - frontend は取得結果を 60 秒間、新しいものとして扱う (`staleTime`)。
@@ -1025,6 +1053,12 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 | TUI の非 AWS プロバイダーの対象 | 一覧を持つサービスに限る。Google Cloud は Cloud Run、Cloud Storage、IAM、Service Accounts、Datadog は Dashboards と Cost 2 種、TiDB Cloud は Projects と Cost を載せる。BigQuery、Cloud Logging、Datadog Metrics は分析のビューとして除く (FR-31) | issue 0234 で実装 |
 | TUI の枠線の色 | プロバイダーのイメージカラーを使い、フォーカスしていない側は同じ色を暗くする。色は ANSI 256 色で固定する (FR-31、ADR 0036) | issue 0234 で実装 |
 | Access Logs の集計 | S3 のログは Athena、CloudWatch Logs のログは Logs Insights で集計する。WAF の S3 のログは互換するテーブルがある場合だけ扱う。テーブルは利用者が選び、thief は DDL を実行しない。ソース間の重複は排除せず、`source_key` でリソースごとの内訳を保つ (FR-32、ADR 0037) | issue 0235 から 0240 で実装 |
+
+次の論点は、2026-12-06 に利用者の要望に基づいて起草者が決めた。RI と Savings Plans の可視化である。開発者の確認は未了である。
+
+| 論点 | 決定 | 後続の作業 |
+| --- | --- | --- |
+| RI と Savings Plans の表示 | 専用のビューを置き、RI は EC2、RDS、ElastiCache、OpenSearch の 4 サービスを切り替える。Savings Plans はサービスを横断するため、独立したタブに購入済みの一覧、全体の使用率、サービス別のカバレッジ、購入推奨を置く。Savings Plans の使用率はサービス別に取得できないため、全体値とする (FR-33) | issue 0246 から 0254 で実装 |
 
 ## 関連資料
 

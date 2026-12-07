@@ -1,0 +1,58 @@
+{
+  "start_time": "s1",
+  "end_time": "s2",
+  "service": "s3",
+  "coverage": [
+    {
+      "time_period": "s4",
+      "coverage_hours_percentage": 5.5,
+      "on_demand_hours": 6.5,
+      "reserved_hours": 7.5,
+      "total_running_hours": 8.5,
+      "on_demand_cost": 9.5
+    }
+  ],
+  "utilization": [
+    {
+      "time_period": "s10",
+      "utilization_percentage": 11.5,
+      "purchased_hours": 12.5,
+      "total_actual_hours": 13.5,
+      "unused_hours": 14.5,
+      "net_ri_savings": 15.5
+    }
+  ],
+  "utilization_details": [
+    {
+      "subscription_id": "s16",
+      "instance_type": "s17",
+      "count": 18,
+      "scope": "s19",
+      "platform": "s20",
+      "start_time": "s21",
+      "end_time": "s22",
+      "utilization_percentage": 23.5,
+      "purchased_hours": 24.5,
+      "total_actual_hours": 25.5,
+      "unused_hours": 26.5
+    }
+  ],
+  "reserved_instances": [
+    {
+      "id": "s27",
+      "instance_type": "s28",
+      "count": 29,
+      "state": "s30",
+      "offering_type": "s31",
+      "scope": "s32",
+      "platform": "s33",
+      "multi_az": true,
+      "start_time": "s34",
+      "end_time": "s35",
+      "duration_seconds": 36,
+      "fixed_price": 37.5,
+      "usage_price": 38.5,
+      "currency": "s39"
+    }
+  ]
+}

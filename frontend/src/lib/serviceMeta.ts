@@ -134,6 +134,13 @@ export const SERVICES: ServiceMeta[] = [
     color: 'var(--svc-pricing)',
     group: 'cost',
   },
+  {
+    key: 'reservations',
+    name: 'Reservations',
+    sub: 'RI & Savings Plans',
+    color: 'var(--svc-reservations)',
+    group: 'cost',
+  },
 ];
 
 // GCP サービス一覧

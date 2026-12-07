@@ -10,6 +10,7 @@ import { isSSOExpiredError } from '../lib/ssoError';
 import { SSOExpiredBanner } from '../components/SSOExpiredBanner';
 import { ErrorBanner } from '../components/ErrorBanner';
 import { aggregateCost, type CostMetricType } from '../lib/costAggregate';
+import { applyDatePreset, defaultDateRange } from '../lib/dateRange';
 import { crossTableCsv, downloadCsv } from '../lib/download';
 import { Button, SearchField, Stat } from '../components/primitives';
 
@@ -43,17 +44,6 @@ const RANGE_PRESETS = [
   { labelKey: 'costExplorerPanel.presets.last3Months', days: 90 },
   { labelKey: 'costExplorerPanel.presets.last6Months', days: 180 },
 ];
-
-function toDateInputValue(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
-
-function defaultDateRange(): { start: string; end: string } {
-  const end = new Date();
-  const start = new Date(end);
-  start.setDate(start.getDate() - 30);
-  return { start: toDateInputValue(start), end: toDateInputValue(end) };
-}
 
 // 積み上げグラフの系列が多すぎると凡例が読めなくなるため、金額の大きい上位のみ個別系列にし
 // 残りは Other にまとめる
@@ -97,7 +87,7 @@ function CostFilterInput({ value, onChange, onCommit, placeholder, title }: Cost
 
 export function CostExplorerPanel({ profile, region }: CostExplorerPanelProps) {
   const { t } = useTranslation('cost');
-  const initialRange = useMemo(defaultDateRange, []);
+  const initialRange = useMemo(() => defaultDateRange(0), []);
   const [granularity, setGranularity] = useState('DAILY');
   const [groupBy, setGroupBy] = useState('SERVICE');
   const [startDate, setStartDate] = useState(initialRange.start);
@@ -128,11 +118,9 @@ export function CostExplorerPanel({ profile, region }: CostExplorerPanelProps) {
   );
 
   const applyPreset = (days: number) => {
-    const end = new Date();
-    const start = new Date(end);
-    start.setDate(start.getDate() - days);
-    setStartDate(toDateInputValue(start));
-    setEndDate(toDateInputValue(end));
+    const range = applyDatePreset(days, 0);
+    setStartDate(range.start);
+    setEndDate(range.end);
   };
 
   const exportCsv = () => {

@@ -172,6 +172,25 @@ describe('CostExplorerPanel', () => {
     expect(keywordInput).toHaveValue('AmazonEC2');
   });
 
+  it('既定の期間は UTC の当日を終了日、その 30 日前を開始日にする', async () => {
+    const getCostSpy = vi.spyOn(endpoints, 'getCost').mockResolvedValue(SAMPLE);
+    const now = new Date();
+    const utcToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
+      .toISOString()
+      .slice(0, 10);
+    const utcStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 30),
+    )
+      .toISOString()
+      .slice(0, 10);
+    renderPanel();
+
+    await waitFor(() => expect(getCostSpy).toHaveBeenCalled());
+    const opts = getCostSpy.mock.calls[0]?.[2];
+    expect(opts?.endDate).toBe(utcToday);
+    expect(opts?.startDate).toBe(utcStart);
+  });
+
   it('開始日/終了日を変更すると getCost が新しい startDate/endDate で呼ばれる', async () => {
     const getCostSpy = vi.spyOn(endpoints, 'getCost').mockResolvedValue(SAMPLE);
     renderPanel();

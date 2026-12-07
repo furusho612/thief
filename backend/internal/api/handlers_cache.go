@@ -15,15 +15,20 @@ var cacheInvalidateViews = map[string]bool{
 }
 
 // cacheInvalidateExcluded は Refresh 起因の一括破棄から除外するキャッシュキーの
-// 第 1 セグメント。cost / cost-forecast は Cost Explorer のリクエスト課金を避けるため、
+// 第 1 セグメント。cost / cost-forecast / reservations / reservation-recommendations /
+// savings-plans / savings-plans-recommendations は Cost Explorer のリクエスト課金を避けるため、
 // regions / gcp-projects は 24 時間 TTL で保持する明示的な設計のため、dynamo-items は
 // Query / Scan の再実行による RCU 消費を避けるため (再検索はクエリパネルから明示的に行える)。
 var cacheInvalidateExcluded = map[string]bool{
-	"cost":          true,
-	"cost-forecast": true,
-	"regions":       true,
-	"gcp-projects":  true,
-	"dynamo-items":  true,
+	"cost":                          true,
+	"cost-forecast":                 true,
+	"reservations":                  true,
+	"reservation-recommendations":   true,
+	"savings-plans":                 true,
+	"savings-plans-recommendations": true,
+	"regions":                       true,
+	"gcp-projects":                  true,
+	"dynamo-items":                  true,
 }
 
 // viewOwnsCacheKey は view の Refresh がキャッシュキー key を破棄対象とするかを返す。

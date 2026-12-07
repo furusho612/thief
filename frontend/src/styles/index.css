@@ -14,5 +14,6 @@
 @import './utilities.css';
 @import './features/logviewer.css';
 @import './features/pricing.css';
+@import './features/reservation.css';
 @import './features/charts.css';
 @import './features/accesslogs.css';

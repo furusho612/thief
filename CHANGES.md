@@ -2,6 +2,8 @@
 
 ## develop
 
+- [ADD] AWS の RI と Savings Plans の購入状況、カバレッジ、使用率、購入推奨を表示する (EC2、RDS、ElastiCache、OpenSearch の RI と、サービス横断の Savings Plans。CLI と TUI は対象外。FR-33。issue 0245 から 0250)
+  - @sfuruya0612
 - [UPDATE] EC2 の Web と TUI の一覧に Instance ID 列を Name の右隣へ追加する (一覧の行が既に保持しているインスタンス ID を表示し、Name が空または重複するインスタンスを識別できるようにする。追加の API 呼び出しは無い。issue 0245)
   - @sfuruya0612
 - [ADD] AWS、Google Cloud、TiDB Cloud のリソース一覧で、チェックした行の件数を「選択数 / 総数」で表示する (1 件以上チェックすると表の直上に出し、行のチェック、ヘッダの全選択、全解除に追随する。総数はファセットや列フィルタを適用する前の一覧の全行数で、絞り込んでも変わらない。issue 0244)
@@ -79,6 +81,8 @@
 - [FIX] TUI (`thief tui`) で WAF などのサービスを開くと、取得層の計測用ログが全画面の代替画面に表示される不具合を修正する (TUI の実行中だけ既定のロガーを `slog.DiscardHandler` に置き換え、終了時に元へ戻す。あわせて WAF、SQS、IAM、Kinesis、DynamoDB の計測用 `slog.Info` を `slog.Debug` に下げ、既定の Info レベルでは出さないようにする。issue 0233)
   - @sfuruya0612
 
+- [UPDATE] AWS ビューのサイドバーで Reservations にアイコンを表示する (Reservations に対応する AWS 公式アイコンが無いため、予約を表すカレンダーとチェックマークのインライン SVG を使う。issue 0257)
+  - @sfuruya0612
 - [UPDATE] CLI の全コマンドが Ctrl-C と SIGTERM でキャンセルされる context で AWS / Google Cloud / Datadog / TiDB を呼び出すようにする (main が `signal.NotifyContext` で作った context を cobra の `ExecuteContextC` 経由で各コマンドへ渡し、それまで各コマンドが個別に呼んでいた `context.Background()` 30 箇所を `commandContext(cmd)` に置き換える。これで一覧取得や BigQuery のクエリ、SSO デバイス認可の承認待ちを Ctrl-C で即座に打ち切れる。context を受け取る口が無かった TiDB Cloud のクライアントには第一引数として context を追加し、Digest 認証の 2 往復の両方に紐付ける。`sso generate-config` のアカウント選択とロール選択、`ssm param put` / `secretsmanager put` の標準入力からの値の読み取りも、読み取りを別の goroutine に出して context のキャンセルで待機を打ち切るようにする (`signal.NotifyContext` はシグナルの既定の動作を止めるため、context を見ない読み取りを残すと入力待ちの間 Ctrl-C が無反応になる)。ただし SSM セッションの切断と API サーバのシャットダウンは、中断で context がキャンセル済みでも完了させる必要があるため専用の短命 context を使う。`server` コマンドが自前で張っていた `signal.NotifyContext` は main の 1 箇所に集約する)
   - @sfuruya0612
 - [UPDATE] internal/util のエラーラップを `%v` から `%w` に変え、文言を「動詞 + 対象」の形式に揃える (`util.Parser` の `json Marshal error` を `encode value` に、`util.Select` の `failed to start bubble tea program` を `run bubble tea program` に変更する。これで呼び出し側が `errors.As` で `*json.UnsupportedTypeError` などの型を取り出せるようになり、internal/aws と internal/cli で揃えた文言形式に internal/util も合流する。`Parser` 側が marshal も json も名乗らないのは、呼び出し元 3 箇所がいずれも marshal を含む接頭辞を前置し、encoding/json 自身のエラーも json: で始まるためである)
@@ -142,6 +146,14 @@
 - [UPDATE] Datadog Metrics のクエリ入力・実行済みクエリ・期間の状態を `DatadogMetricsView` から `DatadogView` へリフトアップし、Cost/Dashboards セクションへ切り替えてから Metrics に戻っても入力が失われないようにする (`DatadogMetricsView` はセクション切り替えで条件レンダリングによりアンマウントされ、ローカル state を持っていたため従来は戻るたびに空欄と既定期間に戻っていた。組織タブを切り替えたときにクエリが持ち越されない挙動は `DatadogView` を再マウントする既存の `key={datadogOrg}` により従来どおり変わらない)
   - @sfuruya0612
 - [UPDATE] ECS の Tasks per cluster のグラフで、開いた直後に表示する期間の既定を 1 day から 7 days に変える (期間ボタンで 1 day と 1 month に切り替えられることは変わらない)
+  - @sfuruya0612
+- [UPDATE] Reserved ページの購入済み一覧を、State が active の RI と Savings Plans だけに絞る (retired、payment-pending、payment-failed の予約を一覧から除く。FR-33。issue 0252)
+  - @sfuruya0612
+- [UPDATE] Reservations ページで Savings Plans を独立したタブに分け、購入済みの RI と Savings Plans ごとの使用率を表示する (RI は Subscription ID 単位、Savings Plans は ARN 単位。カバレッジは購入済み単位で取得できないため全体の表示を残す。FR-33。issue 0254)
+  - @sfuruya0612
+- [UPDATE] Reservations の Savings Plans タブに、購入済みの Savings Plans ごとの使用率の積み上げ棒グラフを追加する (Used と Unused を積み上げ、使用率が 100 を超えるときは 100 に丸める。x 軸は Savings Plans の種類とインスタンスファミリと連番。FR-33。issue 0255)
+  - @sfuruya0612
+- [UPDATE] Reservations の RI タブに、購入済みの RI ごとの使用率の積み上げ棒グラフを追加する (Savings Plans タブと同じ積み上げ棒グラフを Subscription ID 単位の使用率に使い、x 軸はインスタンスタイプと連番。使用率の表の先頭にも同じ連番の列を置く。FR-33。issue 0256)
   - @sfuruya0612
 - [ADD] API サーバの Datadog コスト取得 (`GET /api/datadog/cost/historical`/`estimated`) を OAuth トークン優先・静的キー (`DATADOG_API_KEY`/`DATADOG_APP_KEY`) フォールバックの非破壊的な認証方式にする (`POST /api/datadog/auth/login/start`/`GET /api/datadog/auth/callback`/`GET /api/datadog/auth/login/status`/`POST /api/datadog/auth/logout` の 4 エンドポイントを追加し、frontend からの非同期ブラウザログインに対応する。OAuth トークンが未ログイン・期限切れでリフレッシュも失敗・破損している場合は `slog.Warn` を出した上で静的キーへ自動フォールバックし、静的キーも無ければ明確なエラーを返す。frontend の UI 変更は対象外)
   - @sfuruya0612

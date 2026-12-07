@@ -96,6 +96,7 @@ import { AthenaView } from './AthenaView';
 import { CloudWatchLogsView } from './CloudWatchLogsView';
 import { CostExplorerPanel } from './CostExplorerPanel';
 import { PricingPanel } from './PricingPanel';
+import { ReservationPanel } from './ReservationPanel';
 
 interface ServicePanelProps<TRaw, TRow extends BaseRow> {
   service: string;
@@ -606,6 +607,9 @@ function AwsServicePane({
       )}
       {service === 'pricing' && (
         <PricingPanel profile={profile} region={region} onRegionChange={onRegionChange} />
+      )}
+      {service === 'reservations' && (
+        <ReservationPanel key={`${profile}:${region}`} profile={profile} region={region} />
       )}
     </>
   );

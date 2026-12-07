@@ -10,7 +10,8 @@ import (
 
 // knownCacheKeySegments は実装時点 (2026-07-26) の既知のキャッシュキー第 1 セグメント全種と
 // その分類期待値。全種は `grep -roh 'cacheKey("[a-z0-9-]*"' backend/ | sort -u` で抽出する
-// (2026-07-26 抽出時点で 60 種)。owner は破棄する view、空文字は除外集合 (どの view も破棄しない)。
+// (issue 0248 で追加・登録した時点で 72 種)。owner は破棄する view、空文字は除外集合
+// (どの view も破棄しない)。
 // 新しいセグメントを追加したら、このテーブルに分類期待値を追記する。
 var knownCacheKeySegments = []struct {
 	seg   string
@@ -33,8 +34,12 @@ var knownCacheKeySegments = []struct {
 	{seg: "cost", owner: ""},
 	{seg: "cost-forecast", owner: ""},
 	{seg: "cwlogs-groups", owner: "aws"},
+	{seg: "dd-dashboard", owner: "datadog"},
+	{seg: "dd-dashboards", owner: "datadog"},
 	{seg: "dd-estimated", owner: "datadog"},
 	{seg: "dd-historical", owner: "datadog"},
+	{seg: "dd-metrics", owner: "datadog"},
+	{seg: "dd-orgs", owner: "datadog"},
 	{seg: "dynamo", owner: "aws"},
 	{seg: "dynamo-items", owner: ""},
 	{seg: "dynamo-schema", owner: "aws"},
@@ -46,6 +51,7 @@ var knownCacheKeySegments = []struct {
 	{seg: "ecs-containers", owner: "aws"},
 	{seg: "ecs-services", owner: "aws"},
 	{seg: "ecs-tasks", owner: "aws"},
+	{seg: "ecs-timeseries", owner: "aws"},
 	{seg: "elasticache", owner: "aws"},
 	{seg: "elasticache-parameters", owner: "aws"},
 	{seg: "elb", owner: "aws"},
@@ -63,12 +69,17 @@ var knownCacheKeySegments = []struct {
 	{seg: "kinesis", owner: "aws"},
 	{seg: "lambda", owner: "aws"},
 	{seg: "natgw", owner: "aws"},
+	{seg: "opensearch", owner: "aws"},
 	{seg: "rds", owner: "aws"},
 	{seg: "rds-cluster-parameters", owner: "aws"},
 	{seg: "rds-parameters", owner: "aws"},
 	{seg: "regions", owner: ""},
+	{seg: "reservation-recommendations", owner: ""},
+	{seg: "reservations", owner: ""},
 	{seg: "s3", owner: "aws"},
 	{seg: "s3-objects", owner: "aws"},
+	{seg: "savings-plans", owner: ""},
+	{seg: "savings-plans-recommendations", owner: ""},
 	{seg: "secretsmanager-list", owner: "aws"},
 	{seg: "sqs", owner: "aws"},
 	{seg: "ssm-list", owner: "aws"},
@@ -82,8 +93,8 @@ var knownCacheKeySegments = []struct {
 
 // TestViewOwnsCacheKey は既知のキャッシュキー第 1 セグメント全種の分類を固定する。
 func TestViewOwnsCacheKey(t *testing.T) {
-	// 抽出コマンドの結果 (62 種) とテーブルのケース数が一致することを固定する。
-	const wantSegments = 62
+	// 抽出コマンドの結果 (72 種) とテーブルのケース数が一致することを固定する。
+	const wantSegments = 72
 	if len(knownCacheKeySegments) != wantSegments {
 		t.Fatalf("known segments = %d, want %d (update the table when cacheKey segments change)",
 			len(knownCacheKeySegments), wantSegments)
@@ -140,6 +151,7 @@ func TestHandleCacheInvalidate(t *testing.T) {
 			"ec2:prof:region", "rds-cluster-parameters:prof:region:cl", "sso:prof",
 			"cost:prof:region", "cost-forecast:prof:region", "regions:prof",
 			"gcp-projects", "dynamo-items:prof:region:t:q",
+			"reservations:prof:region:ec2", "savings-plans:prof:start:end",
 			"gcp-gcs:proj", "bq-datasets:proj", "dd-estimated:org", "tidb-clusters:org",
 		)
 
@@ -156,6 +168,8 @@ func TestHandleCacheInvalidate(t *testing.T) {
 		assertCached(t, s, "regions:prof", true)
 		assertCached(t, s, "gcp-projects", true)
 		assertCached(t, s, "dynamo-items:prof:region:t:q", true)
+		assertCached(t, s, "reservations:prof:region:ec2", true)
+		assertCached(t, s, "savings-plans:prof:start:end", true)
 		// 他 provider のエントリは残る。
 		assertCached(t, s, "gcp-gcs:proj", true)
 		assertCached(t, s, "bq-datasets:proj", true)

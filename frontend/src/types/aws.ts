@@ -1016,6 +1016,180 @@ export interface ForecastRow {
 }
 
 // ============================================================
+// RI / Savings Plans (Reservations ビュー)
+// ============================================================
+export interface ReservationSummaryRaw {
+  start_time: string;
+  end_time: string;
+  service: string;
+  coverage: ReservationCoverageResourceRaw[];
+  utilization: ReservationUtilizationResourceRaw[];
+  utilization_details: ReservationUtilizationDetailResourceRaw[];
+  reserved_instances: ReservedInstanceResourceRaw[];
+}
+
+export interface ReservationCoverageResourceRaw {
+  time_period: string;
+  coverage_hours_percentage: number;
+  on_demand_hours: number;
+  reserved_hours: number;
+  total_running_hours: number;
+  on_demand_cost: number;
+}
+
+export interface ReservationUtilizationResourceRaw {
+  time_period: string;
+  utilization_percentage: number;
+  purchased_hours: number;
+  total_actual_hours: number;
+  unused_hours: number;
+  net_ri_savings: number;
+}
+
+export interface ReservationUtilizationDetailResourceRaw {
+  subscription_id: string;
+  instance_type: string;
+  count: number;
+  scope: string;
+  platform: string;
+  start_time: string;
+  end_time: string;
+  utilization_percentage: number;
+  purchased_hours: number;
+  total_actual_hours: number;
+  unused_hours: number;
+}
+
+export interface ReservedInstanceResourceRaw {
+  id: string;
+  instance_type: string;
+  count: number;
+  state: string;
+  offering_type: string;
+  scope: string;
+  platform: string;
+  multi_az: boolean;
+  start_time: string;
+  end_time: string;
+  duration_seconds: number;
+  fixed_price: number;
+  usage_price: number;
+  currency: string;
+}
+
+export interface SavingsPlansSummaryRaw {
+  start_time: string;
+  end_time: string;
+  coverage: SavingsPlansCoverageResourceRaw[];
+  utilization: SavingsPlansUtilizationResourceRaw;
+  utilization_details: SavingsPlansUtilizationDetailResourceRaw[];
+  savings_plans: SavingsPlanResourceRaw[];
+}
+
+export interface SavingsPlansCoverageResourceRaw {
+  service: string;
+  time_period: string;
+  coverage_percentage: number;
+  spend_covered_by_savings_plans: number;
+  on_demand_cost: number;
+  total_cost: number;
+}
+
+export interface SavingsPlansUtilizationResourceRaw {
+  utilization_percentage: number;
+  total_commitment: number;
+  used_commitment: number;
+  unused_commitment: number;
+  net_savings: number;
+}
+
+export interface SavingsPlansUtilizationDetailResourceRaw {
+  arn: string;
+  utilization_percentage: number;
+  total_commitment: number;
+  used_commitment: number;
+  unused_commitment: number;
+  net_savings: number;
+}
+
+export interface SavingsPlanResourceRaw {
+  id: string;
+  arn: string;
+  type: string;
+  state: string;
+  commitment: number;
+  currency: string;
+  payment_option: string;
+  term_seconds: number;
+  start_time: string;
+  end_time: string;
+  region: string;
+  ec2_instance_family: string;
+  upfront_payment: number;
+  recurring_payment: number;
+  description: string;
+}
+
+// RI の購入推奨。金額と率は AWS が返す文字列をそのまま保持する。
+export interface ReservationRecommendationSummaryRaw {
+  service: string;
+  currency_code: string;
+  total_estimated_monthly_savings_amount: string;
+  total_estimated_monthly_savings_percentage: string;
+  recommendations: ReservationRecommendationResourceRaw[];
+}
+
+export interface ReservationRecommendationResourceRaw {
+  service: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  instance_type: string;
+  recommended_count: string;
+  estimated_monthly_cost: string;
+  estimated_monthly_on_demand_cost: string;
+  estimated_monthly_savings: string;
+  estimated_savings_percentage: string;
+  currency_code: string;
+}
+
+// Savings Plans の購入推奨。金額と率は AWS が返す文字列をそのまま保持する。
+// 生成の開始 (POST) は推奨の ID と時刻だけを返す。
+export interface SavingsPlansRecommendationSummaryRaw {
+  savings_plans_type: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  currency_code: string;
+  hourly_commitment_to_purchase: string;
+  estimated_monthly_savings_amount: string;
+  estimated_savings_percentage: string;
+  recommendations: SavingsPlansRecommendationResourceRaw[];
+}
+
+export interface SavingsPlansRecommendationResourceRaw {
+  savings_plans_type: string;
+  account_scope: string;
+  lookback_period_in_days: string;
+  payment_option: string;
+  term_in_years: string;
+  instance_family: string;
+  hourly_commitment_to_purchase: string;
+  estimated_monthly_savings: string;
+  estimated_savings_percentage: string;
+  estimated_roi: string;
+  currency_code: string;
+}
+
+export interface SavingsPlansRecommendationGenerationRaw {
+  recommendation_id: string;
+  generation_started_time: string;
+  estimated_completion_time: string;
+}
+
+// ============================================================
 // CloudFormation
 // ============================================================
 export interface CFNStackRaw {

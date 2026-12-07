@@ -3,7 +3,7 @@
 // このコンポーネントは描画のみを担う (Raw/Row 分離と同じ関心の分離)。
 import ReactECharts from 'echarts-for-react';
 import { useTweaks } from '../../hooks/useTweaks';
-import { THEME_TEXT_COLOR } from './chartTheme';
+import { CHART_FONT_FAMILY, CHART_SPLIT_LINE, THEME_TEXT_COLOR } from './chartTheme';
 
 export interface CostChartSeries {
   name: string;
@@ -22,7 +22,7 @@ export function CostChart({ categories, series, height = 320 }: CostChartProps) 
 
   const option = {
     backgroundColor: 'transparent',
-    textStyle: { color: textColor, fontFamily: 'var(--font-sans)' },
+    textStyle: { color: textColor, fontFamily: CHART_FONT_FAMILY },
     grid: { left: 56, right: 16, top: 32, bottom: 48 },
     tooltip: {
       trigger: 'axis',
@@ -44,7 +44,7 @@ export function CostChart({ categories, series, height = 320 }: CostChartProps) 
     yAxis: {
       type: 'value',
       axisLabel: { color: textColor, formatter: (v: number) => `$${v}` },
-      splitLine: { lineStyle: { color: tweaks.theme === 'dark' ? '#35353c' : '#e4e4e8' } },
+      splitLine: { lineStyle: { color: CHART_SPLIT_LINE[tweaks.theme] } },
     },
     series: series.map((s) => ({
       name: s.name,

@@ -218,6 +218,20 @@ export const Icons: Record<string, IconComponent> = {
       }
     />
   ),
+  // Reservations (RI と Savings Plans) 専用アイコン。対応する AWS 公式アイコンが
+  // 無いため、予約を表すカレンダーの図形を用いる。
+  reservations: (p = {}) => (
+    <Icon
+      {...p}
+      d={
+        <>
+          <rect x="3" y="5" width="18" height="15" rx="2" />
+          <path d="M3 10h18M8 3v4M16 3v4" />
+          <path d="M9 15l2 2 4-4" />
+        </>
+      }
+    />
+  ),
   search: (p = {}) => (
     <Icon
       {...p}

@@ -19,6 +19,11 @@ import type {
   ELBTargetHealthRaw,
   ForecastRaw,
   PriceTableRaw,
+  ReservationRecommendationSummaryRaw,
+  ReservationSummaryRaw,
+  SavingsPlansRecommendationGenerationRaw,
+  SavingsPlansRecommendationSummaryRaw,
+  SavingsPlansSummaryRaw,
   RDSClusterParameterGroupRaw,
   RDSParameterRaw,
   RegionRaw,
@@ -186,6 +191,122 @@ export function getCostForecast(profile: string, region: string): Promise<Foreca
   return apiGetList<ForecastRaw>(`/api/aws/profiles/${encodeURIComponent(profile)}/cost/forecast`, {
     region,
   });
+}
+
+// ============================================================
+// RI / Savings Plans (Reservations ビュー)
+// ============================================================
+// 1 サービス分のカバレッジ、使用率、購入済み一覧を取得する。startDate/endDate (YYYY-MM-DD) を
+// 両方指定したときだけその期間を使い、指定しなければ backend が直近 30 日を使う。
+// granularity は DAILY / MONTHLY。service は ec2 / rds / elasticache / opensearch。
+export interface ReservationQueryOptions {
+  service: string;
+  startDate: string;
+  endDate: string;
+  granularity: string;
+}
+
+export function getReservations(
+  profile: string,
+  region: string,
+  opts: ReservationQueryOptions,
+): Promise<ReservationSummaryRaw> {
+  return apiGet<ReservationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/reservations`,
+    {
+      region,
+      service: opts.service,
+      start: opts.startDate,
+      end: opts.endDate,
+      granularity: opts.granularity,
+    },
+  );
+}
+
+// Savings Plans の全体の使用率とサービス別のカバレッジを取得する。Cost Explorer は
+// グローバルなサービスのためリージョンは送らない。
+export function getSavingsPlans(
+  profile: string,
+  startDate: string,
+  endDate: string,
+): Promise<SavingsPlansSummaryRaw> {
+  return apiGet<SavingsPlansSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans`,
+    { start: startDate, end: endDate },
+  );
+}
+
+// RI の購入推奨を取得する。lookback は対象期間 (SEVEN_DAYS / THIRTY_DAYS / SIXTY_DAYS)、
+// term は予約期間 (ONE_YEAR / THREE_YEARS)、payment は支払い方式
+// (NO_UPFRONT / PARTIAL_UPFRONT / ALL_UPFRONT)。空文字は backend が既定値を使う。
+export interface ReservationRecommendationQueryOptions {
+  service: string;
+  lookback: string;
+  term: string;
+  payment: string;
+}
+
+export function getReservationRecommendations(
+  profile: string,
+  opts: ReservationRecommendationQueryOptions,
+): Promise<ReservationRecommendationSummaryRaw> {
+  return apiGet<ReservationRecommendationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/reservations/recommendations`,
+    {
+      service: opts.service,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+    },
+  );
+}
+
+// Savings Plans の購入推奨の条件。type は必須 (COMPUTE_SP / EC2_INSTANCE_SP /
+// DATABASE_SP / SAGEMAKER_SP)、lookback は対象期間 (SEVEN_DAYS / THIRTY_DAYS /
+// SIXTY_DAYS)、term は予約期間 (ONE_YEAR / THREE_YEARS)、payment は支払い方式
+// (NO_UPFRONT / PARTIAL_UPFRONT / ALL_UPFRONT)。type 以外の空文字は backend が既定値を使う。
+export interface SavingsPlansRecommendationQueryOptions {
+  type: string;
+  lookback: string;
+  term: string;
+  payment: string;
+}
+
+// 購入推奨の生成を開始する。生成は非同期で、完了予定時刻を返す。副作用があるため
+// backend はキャッシュしない。完了後に getSavingsPlansRecommendations で取得する。
+export function startSavingsPlansRecommendationGeneration(
+  profile: string,
+  opts: SavingsPlansRecommendationQueryOptions,
+): Promise<SavingsPlansRecommendationGenerationRaw> {
+  return apiPost<SavingsPlansRecommendationGenerationRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans/recommendations`,
+    {
+      type: opts.type,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+    },
+  );
+}
+
+// 生成済みの Savings Plans の購入推奨を取得する。Cost Explorer はグローバルなサービスの
+// ためリージョンは送らない。refresh=true は backend の 1 時間キャッシュを破棄して取り直す
+// (生成の直後に古い推奨が返るのを避ける)。
+export function getSavingsPlansRecommendations(
+  profile: string,
+  opts: SavingsPlansRecommendationQueryOptions,
+  refresh?: boolean,
+): Promise<SavingsPlansRecommendationSummaryRaw> {
+  return apiGet<SavingsPlansRecommendationSummaryRaw>(
+    `/api/aws/profiles/${encodeURIComponent(profile)}/savings-plans/recommendations`,
+    {
+      type: opts.type,
+      lookback: opts.lookback,
+      term: opts.term,
+      payment: opts.payment,
+      refresh: refresh ? true : undefined,
+    },
+  );
 }
 
 // ============================================================

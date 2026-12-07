@@ -1,0 +1,13 @@
+{
+  "subscription_id": "s1",
+  "instance_type": "s2",
+  "count": 3,
+  "scope": "s4",
+  "platform": "s5",
+  "start_time": "s6",
+  "end_time": "s7",
+  "utilization_percentage": 8.5,
+  "purchased_hours": 9.5,
+  "total_actual_hours": 10.5,
+  "unused_hours": 11.5
+}

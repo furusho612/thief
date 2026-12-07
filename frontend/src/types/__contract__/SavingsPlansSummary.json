@@ -1,0 +1,50 @@
+{
+  "start_time": "s1",
+  "end_time": "s2",
+  "coverage": [
+    {
+      "service": "s3",
+      "time_period": "s4",
+      "coverage_percentage": 5.5,
+      "spend_covered_by_savings_plans": 6.5,
+      "on_demand_cost": 7.5,
+      "total_cost": 8.5
+    }
+  ],
+  "utilization": {
+    "utilization_percentage": 9.5,
+    "total_commitment": 10.5,
+    "used_commitment": 11.5,
+    "unused_commitment": 12.5,
+    "net_savings": 13.5
+  },
+  "utilization_details": [
+    {
+      "arn": "s14",
+      "utilization_percentage": 15.5,
+      "total_commitment": 16.5,
+      "used_commitment": 17.5,
+      "unused_commitment": 18.5,
+      "net_savings": 19.5
+    }
+  ],
+  "savings_plans": [
+    {
+      "id": "s20",
+      "arn": "s21",
+      "type": "s22",
+      "state": "s23",
+      "commitment": 24.5,
+      "currency": "s25",
+      "payment_option": "s26",
+      "term_seconds": 27,
+      "start_time": "s28",
+      "end_time": "s29",
+      "region": "s30",
+      "ec2_instance_family": "s31",
+      "upfront_payment": 32.5,
+      "recurring_payment": 33.5,
+      "description": "s34"
+    }
+  ]
+}

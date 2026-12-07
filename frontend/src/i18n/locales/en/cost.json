@@ -13,5 +13,13 @@
       "last3Months": "Last 3 months",
       "last6Months": "Last 6 months"
     }
+  },
+  "reservationPanel": {
+    "presets": {
+      "last1Week": "Last 1 week",
+      "last1Month": "Last 1 month",
+      "last3Months": "Last 3 months",
+      "last6Months": "Last 6 months"
+    }
   }
 }
