@@ -1,3 +1,4 @@
+- [x] AWS ビューのサイドバーで Reservations にアイコンを表示する (docs/issues/closed/0257)
 - [x] AWS の RI / SP の購入状況、カバレッジ、使用率を可視化する (docs/issues/closed/0250)
     - EC2 / RDS / ElastiCache / OpenSearch の 4 サービスを切り替えて表示する
     - 購入済みの一覧、カバレッジ、使用率、購入推奨を表示する
