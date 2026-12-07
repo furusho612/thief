@@ -775,11 +775,11 @@ func TestModel_TableColumnsFollowContentAndBudget(t *testing.T) {
 	m = update(t, m, rowsLoadedMsg{seq: 0, rows: testRows()})
 
 	cols := m.tableColumns(200)
-	if cols[0].Width != len("web-1") || cols[3].Width != len("ap-northeast-1") || cols[5].Width != len("Private IP") {
+	if cols[0].Width != len("web-1") || cols[4].Width != len("ap-northeast-1") || cols[6].Width != len("Private IP") {
 		t.Errorf("natural widths = %+v", cols)
 	}
 
-	// 8 列 x (下限 4 + 余白 2) = 48 は収まる予算。
+	// 9 列 x (下限 4 + 余白 2) = 54 は収まる予算。
 	narrow := m.tableColumns(60)
 	total := 0
 	for i, c := range narrow {

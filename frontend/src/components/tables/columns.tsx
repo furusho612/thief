@@ -85,44 +85,57 @@ export const ec2Columns: ColumnDef<EC2Row>[] = [
   {
     key: 'name',
     header: 'Name',
-    width: '20%',
+    width: '16%',
     cell: (r) => <span className="primary truncate">{r.name}</span>,
   },
-  { key: 'state', header: 'State', width: '10%', cell: (r) => <StatusBadge state={r.state} /> },
+  {
+    key: 'id',
+    header: 'Instance ID',
+    width: '17%',
+    cell: (r) => (
+      <span
+        className="truncate"
+        style={{ ...monoStyle, display: 'inline-block', maxWidth: '100%' }}
+      >
+        {r.id}
+      </span>
+    ),
+  },
+  { key: 'state', header: 'State', width: '8%', cell: (r) => <StatusBadge state={r.state} /> },
   {
     key: 'instanceType',
     header: 'Type',
-    width: '11%',
+    width: '10%',
     cell: (r) => <span style={monoStyle}>{r.instanceType}</span>,
   },
   {
     key: 'region',
     header: 'Region',
-    width: '13%',
+    width: '12%',
     cell: (r) => <span style={mutedMono}>{r.region}</span>,
   },
   {
     key: 'az',
     header: 'AZ',
-    width: '7%',
+    width: '6%',
     cell: (r) => <span style={dimMono}>{r.az.slice(-1)}</span>,
   },
   {
     key: 'privateIp',
     header: 'Private IP',
-    width: '13%',
+    width: '12%',
     cell: (r) => <span style={mutedMono}>{r.privateIp}</span>,
   },
   {
     key: 'publicIp',
     header: 'Public IP',
-    width: '13%',
+    width: '11%',
     cell: (r) => (r.publicIp ? <span style={mutedMono}>{r.publicIp}</span> : <Dash />),
   },
   {
     key: 'uptime',
     header: 'Uptime',
-    width: '13%',
+    width: '8%',
     cell: (r) => (r.uptime ? <span style={mutedMono}>{r.uptime}</span> : <Dash />),
   },
 ];
