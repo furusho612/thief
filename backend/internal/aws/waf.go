@@ -340,11 +340,26 @@ type WAFRule struct {
 	// VisibilityConfig, RuleLabels, CaptchaConfig, ChallengeConfig 等) を
 	// null 値を除去した JSON 文字列にしたもの。wafRuleJSON が生成する。
 	RuleJSON string `json:"rule_json"`
+	// IPSets はルールの Statement が直接参照する IP Set と、その IP アドレス一覧。
+	// Statement の入れ子 (And / Or / Not / ScopeDown) も含む。参照が無い場合は空配列。
+	IPSets []WAFIPSet `json:"ip_sets"`
+}
+
+// WAFIPSet はルールの Statement が参照する IP Set と、その IP アドレス一覧。
+// 取得に失敗した場合は FetchFailed を真にし、ARN から取り出せる範囲の Name / ID と
+// 空の Addresses を返す (ルール一覧全体は失敗させない)。
+type WAFIPSet struct {
+	Name        string   `json:"name"`
+	ID          string   `json:"id"`
+	ARN         string   `json:"arn"`
+	IPVersion   string   `json:"ip_version"`
+	Addresses   []string `json:"addresses"`
+	FetchFailed bool     `json:"fetch_failed,omitempty"`
 }
 
 // ListWAFRules returns the rules of the Web ACL identified by name + id + scope,
 // sorted by priority ascending. scope must be REGIONAL or CLOUDFRONT (validated
-// by the caller).
+// by the caller). ルールが参照する IP Set も取得して IPSets に含める。
 func ListWAFRules(ctx context.Context, profile, region, scope, name, id string) ([]WAFRule, error) {
 	sc := waftypes.Scope(scope)
 	client, err := newWAFClient(ctx, profile, wafClientRegion(sc, region))
@@ -359,11 +374,17 @@ func ListWAFRules(ctx context.Context, profile, region, scope, name, id string) 
 	if err != nil {
 		return nil, fmt.Errorf("get web acl %s: %w", id, err)
 	}
-	rules := []WAFRule{}
+	var rawRules []waftypes.Rule
 	if out.WebACL != nil {
-		for _, r := range out.WebACL.Rules {
-			rules = append(rules, newWAFRule(r))
-		}
+		rawRules = out.WebACL.Rules
+	}
+	ipSets, err := listWAFIPSets(ctx, client, sc, wafACLIPSetARNs(rawRules))
+	if err != nil {
+		return nil, err
+	}
+	rules := make([]WAFRule, 0, len(rawRules))
+	for _, r := range rawRules {
+		rules = append(rules, newWAFRule(r, ipSets))
 	}
 	sortWAFRules(rules)
 	return rules, nil
@@ -378,15 +399,186 @@ func wafClientRegion(scope waftypes.Scope, region string) string {
 	return region
 }
 
-// newWAFRule は SDK の Rule を WAFRule へ変換する。
-func newWAFRule(r waftypes.Rule) WAFRule {
+// newWAFRule は SDK の Rule を WAFRule へ変換する。ipSets は ARN をキーにした
+// 取得済みの IP Set の一覧で、ルールの Statement が参照する IP Set を
+// statementIPSetARNs の出現順に IPSets へ並べる。
+func newWAFRule(r waftypes.Rule, ipSets map[string]WAFIPSet) WAFRule {
 	return WAFRule{
 		Name:      ptrStr(r.Name),
 		Priority:  r.Priority,
 		Action:    wafRuleAction(r),
 		Statement: wafRuleStatement(r.Statement),
 		RuleJSON:  wafRuleJSON(r),
+		IPSets:    wafRuleIPSets(r.Statement, ipSets),
 	}
+}
+
+// wafRuleIPSets は Statement が参照する IP Set を statementIPSetARNs の出現順で ipSets
+// から引く。ipSets に無い ARN は取得失敗として補い、参照が無い場合は空スライスを返す。
+func wafRuleIPSets(st *waftypes.Statement, ipSets map[string]WAFIPSet) []WAFIPSet {
+	arns := statementIPSetARNs(st)
+	out := make([]WAFIPSet, 0, len(arns))
+	for _, arn := range arns {
+		if s, ok := ipSets[arn]; ok {
+			out = append(out, s)
+			continue
+		}
+		out = append(out, newWAFIPSet(arn, nil))
+	}
+	return out
+}
+
+// statementIPSetARNs は Statement と入れ子の Statement から IPSetReferenceStatement の
+// ARN を出現順に集める。同じ ARN は 1 回にまとめる。子 Statement を持つのは
+// AndStatement.Statements、OrStatement.Statements、NotStatement.Statement、
+// ManagedRuleGroupStatement.ScopeDownStatement、RateBasedStatement.ScopeDownStatement の
+// 5 経路 (aws-sdk-go-v2 wafv2 の Statement)。カスタムルールグループの参照先は辿らない。
+func statementIPSetARNs(st *waftypes.Statement) []string {
+	var arns []string
+	seen := make(map[string]bool)
+	var walk func(s *waftypes.Statement)
+	walk = func(s *waftypes.Statement) {
+		if s == nil {
+			return
+		}
+		if ref := s.IPSetReferenceStatement; ref != nil {
+			if arn := ptrStr(ref.ARN); arn != "" && !seen[arn] {
+				seen[arn] = true
+				arns = append(arns, arn)
+			}
+		}
+		if a := s.AndStatement; a != nil {
+			for i := range a.Statements {
+				walk(&a.Statements[i])
+			}
+		}
+		if o := s.OrStatement; o != nil {
+			for i := range o.Statements {
+				walk(&o.Statements[i])
+			}
+		}
+		if n := s.NotStatement; n != nil {
+			walk(n.Statement)
+		}
+		if m := s.ManagedRuleGroupStatement; m != nil {
+			walk(m.ScopeDownStatement)
+		}
+		if r := s.RateBasedStatement; r != nil {
+			walk(r.ScopeDownStatement)
+		}
+	}
+	walk(st)
+	return arns
+}
+
+// wafACLIPSetARNs は Web ACL の全ルールの Statement が参照する IP Set の ARN を
+// 出現順に並べる。重複の除去は listWAFIPSets が行う。
+func wafACLIPSetARNs(rules []waftypes.Rule) []string {
+	var arns []string
+	for i := range rules {
+		arns = append(arns, statementIPSetARNs(rules[i].Statement)...)
+	}
+	return arns
+}
+
+// wafIPSetNameID は IP Set の ARN から名前と ID を取り出す。WAFv2 の IP Set ARN は
+// arn:aws:wafv2:<region>:<account>:<scope>/ipset/<name>/<id> の形式で、末尾 2 セグメントが
+// 名前と ID になる。想定外の形式では空文字を返す。
+func wafIPSetNameID(arn string) (name, id string) {
+	parts := strings.Split(arn, "/")
+	if len(parts) < 2 {
+		return "", ""
+	}
+	name = parts[len(parts)-2]
+	id = parts[len(parts)-1]
+	if name == "" || id == "" {
+		return "", ""
+	}
+	return name, id
+}
+
+// newWAFIPSet は IP Set の ARN と GetIPSet の出力から WAFIPSet を作る。ipSet が nil の
+// 場合は取得失敗として扱い、ARN から名前と ID だけを取り出す。
+func newWAFIPSet(arn string, ipSet *waftypes.IPSet) WAFIPSet {
+	name, id := wafIPSetNameID(arn)
+	if ipSet == nil {
+		return WAFIPSet{
+			Name:        name,
+			ID:          id,
+			ARN:         arn,
+			Addresses:   []string{},
+			FetchFailed: true,
+		}
+	}
+	addresses := make([]string, 0, len(ipSet.Addresses))
+	addresses = append(addresses, ipSet.Addresses...)
+	return WAFIPSet{
+		Name:      ptrStr(ipSet.Name),
+		ID:        ptrStr(ipSet.Id),
+		ARN:       ptrStr(ipSet.ARN),
+		IPVersion: string(ipSet.IPAddressVersion),
+		Addresses: addresses,
+	}
+}
+
+// wafIPSetGetter は listWAFIPSets が必要とする wafv2 API を narrow interface として
+// 切り出したもの (テストで手書きモックに差し替えるため)。
+type wafIPSetGetter interface {
+	GetIPSet(ctx context.Context, params *wafv2.GetIPSetInput, optFns ...func(*wafv2.Options)) (*wafv2.GetIPSetOutput, error)
+}
+
+// listWAFIPSets は ARN の一覧に対応する IP Set を取得し、ARN をキーにした map で返す。
+// 同じ ARN は 1 回だけ取得する。個々の GetIPSet の失敗は fetch_failed を立てて続行し、
+// キャンセル起因のエラーだけ全体エラーとして返す。取得は wafACLConcurrency の並列度で行う。
+func listWAFIPSets(ctx context.Context, client wafIPSetGetter, scope waftypes.Scope, arns []string) (map[string]WAFIPSet, error) {
+	unique := make([]string, 0, len(arns))
+	seen := make(map[string]bool, len(arns))
+	for _, arn := range arns {
+		if arn == "" || seen[arn] {
+			continue
+		}
+		seen[arn] = true
+		unique = append(unique, arn)
+	}
+	results := make([]WAFIPSet, len(unique))
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(wafACLConcurrency)
+	for i, arn := range unique {
+		g.Go(func() error {
+			name, id := wafIPSetNameID(arn)
+			if name == "" || id == "" {
+				results[i] = newWAFIPSet(arn, nil)
+				return nil
+			}
+			out, err := client.GetIPSet(gctx, &wafv2.GetIPSetInput{
+				Id:    aws.String(id),
+				Name:  aws.String(name),
+				Scope: scope,
+			})
+			if err != nil {
+				_, propagated := handleIgnoredErrFlag(err, "get ip set failed (ignored)", "ip_set_arn", arn)
+				if propagated != nil {
+					return propagated
+				}
+				results[i] = newWAFIPSet(arn, nil)
+				return nil
+			}
+			var ipSet *waftypes.IPSet
+			if out != nil {
+				ipSet = out.IPSet
+			}
+			results[i] = newWAFIPSet(arn, ipSet)
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	sets := make(map[string]WAFIPSet, len(unique))
+	for i, arn := range unique {
+		sets[arn] = results[i]
+	}
+	return sets, nil
 }
 
 // wafRuleJSON は Rule 全体を JSON 文字列にする。SDK 構造体をそのまま Marshal すると

@@ -224,12 +224,13 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 
 **FR-4 部分的な取得失敗の表示** (Should)
 
-- 項目ごとに追加の API で取得する値 (WAF の Associated、IAM の MFA、グループ、ポリシー、SQS と WAF と DynamoDB のタグ) の取得に失敗したとき、一覧全体を失敗にせず、その値が取得失敗であることを示す (`*_fetch_failed` フィールド、`backend/internal/aws/sqs.go` `TagsFetchFailed` など)。
-- 一覧の列にある値は一覧の行で示し (`frontend/src/components/tables/columns.tsx` `FetchFailedWarning`)、タグは Drawer の Tags タブで示す。
+- 項目ごとに追加の API で取得する値 (WAF の Associated とルールが参照する IP Set、IAM の MFA、グループ、ポリシー、SQS と WAF と DynamoDB のタグ) の取得に失敗したとき、一覧全体を失敗にせず、その値が取得失敗であることを示す (`*_fetch_failed` フィールド、`backend/internal/aws/sqs.go` `TagsFetchFailed`、WAF の IP Set は `fetch_failed` など)。
+- 一覧の列にある値は一覧の行で示し (`frontend/src/components/tables/columns.tsx` `FetchFailedWarning`)、タグは Drawer の Tags タブで、WAF のルールが参照する IP Set は Drawer の Rules タブのルール詳細で示す。
 
 受け入れ基準:
 
 - WAF の `associated_count_fetch_failed` が true の行で、Associated の列が空欄ではなく取得失敗を示す表示になる。
+- WAF の Rules タブで、参照する IP Set の取得に失敗したルールを選ぶと、その IP Set の取得失敗が表示され、同じルールの詳細 JSON とほかの IP Set は表示される。
 - 取得失敗の行があっても、ほかの行は表示される。
 
 ### AWS の書き込み操作
@@ -410,7 +411,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
   - ECS の Tasks タブは、実行中のタスクとコンテナを表示する。タスクの詳細にはコンテナごとの CPU、Memory、Exit code、Reason、ECS Exec の可否を表示し、ECS Exec が有効なコンテナを選んで `s` または `enter` を押すと、クラスタ名、タスク ID、コンテナ名を持つ接続要求を Model に渡す。Exec が無効なコンテナでは接続せず、`container <name> does not support ECS Exec` を通知する。
   - ECS の Instances タブは、コンテナインスタンスごとにタスクをまとめて表示する。`ContainerInstanceArn` が空の Fargate のタスクは表示せず、どのインスタンスにも一致しないタスクは `Unknown container instance` の行にまとめる。このタブからは Exec を開始しない。
   - ELB の Listeners タブはリスナーと、選んだリスナーのルールを表示する。Targets タブはターゲットグループと、選んだグループのターゲットヘルスを表示する。
-  - WAF の Rules タブは、選んだルールの `RuleJSON` をインデントして表示する。整形できないときは元の文字列を表示する。
+  - WAF の Rules タブは、選んだルールの `RuleJSON` をインデントして表示する。整形できないときは元の文字列を表示する。ルールが IP Set を参照する場合は、IP Set の名前と IP アドレス一覧を `IP Sets` の見出しとインデントした JSON で表示する。
   - RDS の Instance Parameters タブは、インスタンスに紐づくパラメータグループを `Group: <name>` の見出しで表示し、2 つ以上あるときは `(1/2)` のように現在位置を添える。`←` / `→` で切り替え、端では止まる。切り替えたら取得をやり直し、古い結果を捨てる。`r` は選択中のグループのまま取り直す。
 - S3 の Objects タブは、バケット内を prefix の階層として 1 階層ずつ取得し、フォルダ行と `..` 行で移動する。
   `f` で prefix を検索し、`m` で階層表示とフラット表示を切り替える。`esc` と `backspace` で親フォルダへ戻る。`r` は現在の prefix と表示モードのまま取り直す。
@@ -454,7 +455,7 @@ TUI の記述 (概要と目的の TUI の文、成功指標の TUI の行、UC-1
 - ECS の Tasks タブで、タスクの詳細にコンテナの CPU、Memory、Exit code、Reason、ECS Exec の可否が表示され、Exec が有効なコンテナで `s` または `enter` を押すとクラスタ名、タスク ID、コンテナ名を持つ接続要求が Model に渡る。Exec が無効なコンテナでは `container <name> does not support ECS Exec` を通知する。コンテナが 0 件のときは `No containers` を表示する。
 - ECS の Instances タブで、コンテナインスタンスごとにタスクが絞り込まれ、タスクが無いインスタンスでは `No tasks` が表示される。`ContainerInstanceArn` が空の Fargate のタスクは表示されず、どのインスタンスにも一致しないタスクは `Unknown container instance` の行に表示される。
 - ELB の Listeners タブと Targets タブで、一覧が 0 件のときは `No listeners` と `No target groups`、詳細が 0 件のときは `No rules` と `No targets` を表示する。詳細の取得に失敗したときは理由を表示し、一覧は残す。
-- WAF の Rules タブで `RuleJSON` がインデントされた JSON として表示され、整形できないときは元の文字列、空のときは `—` が表示される。
+- WAF の Rules タブで `RuleJSON` がインデントされた JSON として表示され、整形できないときは元の文字列、空のときは `—` が表示される。ルールが IP Set を参照するときは `IP Sets` の見出しと IP Set の名前・IP アドレス一覧がインデントされた JSON として表示され、参照しないときは `IP Sets` を表示しない。
 - RDS の Instance Parameters タブで、1 グループのときは `Group: <name>`、2 グループ以上のときは `Group: <name> (1/2)` が表示され、`←` / `→` で切り替わり、先頭と末尾で止まる。切り替え後に届いた古い結果は表示しない。グループが 0 個のときは `No parameter groups.` を表示する。
 - S3 の Objects タブで、フォルダ行の `enter` と `..` 行、`esc`、`backspace` による階層移動ができ、prefix が空のときの `esc` と `backspace` は何もしない。`f` の検索は前後の空白を除いて先頭の `/` を取り除いた prefix を、今いるフォルダの prefix に連結する。`esc` で検索を取り消しても確定済みの prefix と一覧は変わらず、`f` で開き直すと確定済みの prefix が初期値になる。
 - S3 の Objects タブで、検索入力中の `r`、`s`、`p`、`R`、`S`、`[`、`]`、`/`、`tab`、`backspace` が入力欄で消費され、タブ切替、再取得、終了を起こさない。`m` で階層表示とフラット表示が切り替わり、同じ prefix で `delimiter` を変えて再取得する。1000 件で打ち切ったときは `Showing the first 1000 entries; narrow the prefix to see more` を表示する。

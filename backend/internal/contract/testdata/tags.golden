@@ -630,6 +630,14 @@ Priority "priority"
 Action "action"
 Statement "statement"
 RuleJSON "rule_json"
+IPSets "ip_sets"
+== WAFIPSet
+Name "name"
+ID "id"
+ARN "arn"
+IPVersion "ip_version"
+Addresses "addresses"
+FetchFailed "fetch_failed,omitempty"
 == ValueResponse
 Value "value"
 == ClientConfigResponse

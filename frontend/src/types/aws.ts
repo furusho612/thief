@@ -889,6 +889,26 @@ export interface WAFRow {
   tagsFetchFailed: boolean;
 }
 
+// ルールの Statement が参照する IP Set と IP アドレス一覧
+// (GetIPSet の結果。取得に失敗した場合は fetch_failed が true)
+export interface WAFIPSetRaw {
+  name: string;
+  id: string;
+  arn: string;
+  ip_version: string;
+  addresses: string[];
+  fetch_failed?: boolean;
+}
+
+export interface WAFIPSet {
+  name: string;
+  id: string;
+  arn: string;
+  ipVersion: string;
+  addresses: string[];
+  fetchFailed: boolean;
+}
+
 // Web ACL のルール (Drawer の Rules タブでオンデマンド取得)
 export interface WAFRuleRaw {
   name: string;
@@ -898,6 +918,8 @@ export interface WAFRuleRaw {
   // ルール定義全体 (Statement, Action, OverrideAction, VisibilityConfig,
   // RuleLabels, CaptchaConfig, ChallengeConfig 等) を null 除去した JSON 文字列。
   rule_json: string;
+  // ルールが参照する IP Set の一覧。参照が無い場合は空配列。
+  ip_sets: WAFIPSetRaw[];
 }
 
 export interface WAFRuleRow {
@@ -908,6 +930,7 @@ export interface WAFRuleRow {
   action: string;
   statement: string;
   ruleJson: string;
+  ipSets: WAFIPSet[];
 }
 
 // ============================================================

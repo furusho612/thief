@@ -490,6 +490,8 @@
   - @sfuruya0612
 - [ADD] Web の Layout = Workbench で、Drawer をオーバーレイではなく表の右 (または下) に並ぶ docked なペインにする (backdrop が無く、表と詳細を同時に操作できる。ドラッグで幅 / 高さを変えられ、Standard と同じキーで保存される。分割中は各ペインの中に収まる。ESC で閉じる。Standard の Drawer は変わらない。docs/issues/closed/0213)
   - @sfuruya0612
+- [ADD] Web と TUI の WAF のルール詳細に、ルールが参照する IP Set と IP アドレス一覧を表示する (ルールの詳細 JSON の下に `IP Sets` の見出しと IP Set の名前・ARN・IP バージョン・アドレス一覧の JSON を表示する。`GET /api/aws/profiles/{profile}/waf/rules` の各ルールに `ip_sets` を追加し、`GetIPSet` で取得する。取得に失敗した IP Set は `fetch_failed` を立ててほかのルールと IP Set の表示を続ける。追加の権限 `wafv2:GetIPSet` が要る。issue 0258)
+  - @sfuruya0612
 
 ### misc
 

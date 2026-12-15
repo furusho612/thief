@@ -164,8 +164,8 @@ func TestRegistryNamesUnique(t *testing.T) {
 		}
 		seen[e.Name] = true
 	}
-	if len(Registry) != 83 {
-		t.Errorf("registry has %d entries, want 83", len(Registry))
+	if len(Registry) != 84 {
+		t.Errorf("registry has %d entries, want 84", len(Registry))
 	}
 }
 

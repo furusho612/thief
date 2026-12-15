@@ -89,6 +89,7 @@ import type {
   SSMParamRaw,
   WAFRaw,
   WAFRuleRaw,
+  WAFIPSetRaw,
   ValueRaw,
 } from './aws';
 import type {
@@ -186,6 +187,7 @@ import sqs from './__contract__/SQSResource.json';
 import ssmParam from './__contract__/SSMParameterResource.json';
 import waf from './__contract__/WAFResource.json';
 import wafRule from './__contract__/WAFRule.json';
+import wafIPSet from './__contract__/WAFIPSet.json';
 import valueResponse from './__contract__/ValueResponse.json';
 import clientConfig from './__contract__/ClientConfigResponse.json';
 
@@ -247,7 +249,7 @@ type Expect<T extends true> = T;
 type PriceRateRawWidened = Omit<PriceRateRaw, 'model'> & { model: string };
 type PriceTableRawWidened = Omit<PriceTableRaw, 'rates'> & { rates: PriceRateRawWidened[] };
 
-// 契約対象 83 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
+// 契約対象 84 対の検査。並びは backend/internal/contract/contract.go の Registry と同じ。
 export type ContractChecks = [
   Expect<Contract<typeof apigw, APIGWRaw>>,
   Expect<Contract<typeof athenaCatalog, AthenaCatalogRaw>>,
@@ -336,6 +338,7 @@ export type ContractChecks = [
   Expect<Contract<typeof ssmParam, SSMParamRaw>>,
   Expect<Contract<typeof waf, WAFRaw>>,
   Expect<Contract<typeof wafRule, WAFRuleRaw>>,
+  Expect<Contract<typeof wafIPSet, WAFIPSetRaw>>,
   Expect<Contract<typeof valueResponse, ValueRaw>>,
   Expect<Contract<typeof clientConfig, ClientConfigRaw>>,
   Expect<Contract<typeof accessLogQueryStart, AccessLogQueryStartResponseRaw>>,

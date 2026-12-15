@@ -94,6 +94,15 @@ func (s *wafService) Tabs() []TabSpec {
 								text = buf.String()
 							}
 						}
+						if len(rule.IPSets) > 0 {
+							if b, err := json.MarshalIndent(rule.IPSets, "", "  "); err == nil {
+								if rule.RuleJSON == "" {
+									text = "IP Sets\n" + string(b)
+								} else {
+									text += "\n\nIP Sets\n" + string(b)
+								}
+							}
+						}
 						return &TabDetail{Title: "Rule detail", Text: text}
 					},
 					nil,
