@@ -16,11 +16,13 @@ export interface GcpSessions {
   error: Error | null;
   openProjects: string[];
   activeProject: string;
+  pinned: string[];
   activateProject: (id: string) => void;
   openProject: (id: string) => void;
   closeProject: (id: string) => void;
   moveProject: (from: number, to: number) => void;
   swapProjectToVisible: (id: string, visibleCount: number) => void;
+  togglePin: (id: string) => void;
 }
 
 export function useActiveGcpProject(): GcpSessions {
@@ -46,10 +48,12 @@ export function useActiveGcpProject(): GcpSessions {
     error: query.error,
     openProjects: tabs.open,
     activeProject: tabs.active,
+    pinned: tabs.pinned,
     activateProject: tabs.activate,
     openProject: tabs.openSession,
     closeProject: tabs.closeSession,
     moveProject: tabs.move,
     swapProjectToVisible: tabs.swapToVisible,
+    togglePin: tabs.togglePin,
   };
 }

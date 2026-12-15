@@ -11,6 +11,7 @@ import {
   moveSession,
   openSession,
   swapSessionToVisible,
+  togglePinSession,
   type SessionTabsState,
 } from '../lib/sessionTabsState';
 import { loadPersisted, savePersisted } from '../lib/storage';
@@ -29,11 +30,14 @@ const MIRROR_FIELD: Partial<Record<SessionScope, 'activeProfile' | 'gcpProject'>
 export interface SessionTabsApi {
   open: string[];
   active: string;
+  // ピン留めしたタブの ID (open の先頭部分列)
+  pinned: string[];
   activate: (id: string) => void;
   openSession: (id: string) => void;
   closeSession: (id: string) => void;
   move: (from: number, to: number) => void;
   swapToVisible: (id: string, visibleCount: number) => void;
+  togglePin: (id: string) => void;
 }
 
 export function useSessionTabs(scope: SessionScope): SessionTabsApi {
@@ -71,14 +75,17 @@ export function useSessionTabs(scope: SessionScope): SessionTabsApi {
       setState((s) => swapSessionToVisible(s, id, visibleCount)),
     [],
   );
+  const togglePin = useCallback((id: string) => setState((s) => togglePinSession(s, id)), []);
 
   return {
     open: state.open,
     active: state.active,
+    pinned: state.pinned,
     activate,
     openSession: open,
     closeSession: close,
     move,
     swapToVisible,
+    togglePin,
   };
 }

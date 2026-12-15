@@ -5,9 +5,11 @@
     "hintMulti": "各タブがエディタ・履歴を保持 · ⌃1–{{max}} で切替",
     "missingTitle": "{{label}} (一覧に見つかりません)",
     "closeTab": "{{label}} を閉じる",
+    "pinTab": "{{label}} をピン留め",
+    "unpinTab": "{{label}} のピン留めを解除",
     "more": "他 {{n}} ▾",
     "moreMenuHead": "表示されていないセッション · 接続は維持",
-    "moreMenuFoot": "選択すると右端のタブと入替 · 実行中ジョブは継続"
+    "moreMenuFoot": "選択するとアクティブになる · 実行中ジョブは継続"
   },
   "awsSessionTabs": {
     "addLabel": "＋ プロファイルを追加",

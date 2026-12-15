@@ -180,6 +180,27 @@
   background: var(--bg-3);
   color: var(--text-1);
 }
+/* ピン留めの切り替えボタン。閉じるボタンと同じ控えめな見た目にし、
+   ピン留め中はアクセント色で先頭への固定を示す。 */
+.session-tab-pin {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--text-4);
+  line-height: 1;
+  cursor: pointer;
+}
+.session-tab-pin:hover {
+  background: var(--bg-3);
+  color: var(--text-1);
+}
+.session-tab.pinned .session-tab-pin,
+.session-tab.pinned .session-tab-pin:hover {
+  color: var(--accent);
+}
 .session-tabs-more-wrap,
 .session-tab-add-wrap {
   position: relative;

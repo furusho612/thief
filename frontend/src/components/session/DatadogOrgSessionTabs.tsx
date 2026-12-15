@@ -51,11 +51,13 @@ export function DatadogOrgSessionTabs({ sessions }: DatadogOrgSessionTabsProps) 
     flow.begin(resolveDatadogRequestOrg(orgs, id));
   };
 
+  // ピン留めは並びの固定だけを行う。未ログインの組織でもログインを起こさない。
   return (
     <SessionTabs
       items={items}
       activeId={activeOrg}
       addLabel={t('datadogOrgSessionTabs.addLabel')}
+      pinnedIds={sessions.pinned}
       missingIds={missingIds}
       picker={(close, visibleCount) => (
         <AddSessionPicker
@@ -98,6 +100,7 @@ export function DatadogOrgSessionTabs({ sessions }: DatadogOrgSessionTabsProps) 
         loginIfNeeded(id);
         sessions.swapOrgToVisible(id, visibleCount);
       }}
+      onTogglePin={sessions.togglePin}
     />
   );
 }

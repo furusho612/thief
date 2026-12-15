@@ -50,11 +50,13 @@ vi.mock('./hooks/useProfiles', async () => {
         refetchProfiles: () => {},
         openProfiles: OPEN,
         activeProfile: profilesState.hasSession ? activeProfile : null,
+        pinned: [],
         activateProfile: (name: string) => setActiveProfile(name),
         openProfile: () => {},
         closeProfile: () => {},
         moveProfile: () => {},
         swapProfileToVisible: () => {},
+        togglePin: () => {},
       };
     },
   };
@@ -72,11 +74,13 @@ vi.mock('./hooks/useGcpProjects', () => ({
     error: null,
     openProjects: gcpState.activeProject ? [gcpState.activeProject] : [],
     activeProject: gcpState.activeProject,
+    pinned: [],
     activateProject: () => {},
     openProject: () => {},
     closeProject: () => {},
     moveProject: () => {},
     swapProjectToVisible: () => {},
+    togglePin: () => {},
   }),
 }));
 

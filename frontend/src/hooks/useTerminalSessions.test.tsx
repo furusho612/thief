@@ -28,7 +28,7 @@ describe('useTerminalSessions', () => {
   it('初期状態はセッション 0 で展開されている', () => {
     const { result } = renderHook(() => useTerminalSessions());
 
-    expect(result.current.tabs).toEqual({ open: [], active: '' });
+    expect(result.current.tabs).toEqual({ open: [], active: '', pinned: [] });
     expect(result.current.sessions).toEqual({});
     expect(result.current.collapsed).toBe(false);
   });
@@ -97,7 +97,10 @@ describe('useTerminalSessions', () => {
     });
 
     // 純関数側の規則 (左隣、無ければ先頭) と一致すること
-    const expected = closeSession({ open: [first, second, third], active: second }, second);
+    const expected = closeSession(
+      { open: [first, second, third], active: second, pinned: [] },
+      second,
+    );
     expect(result.current.tabs.open).toEqual([first, third]);
     expect(result.current.tabs.active).toBe(first);
     expect(result.current.tabs.active).toBe(expected.active);
@@ -134,7 +137,7 @@ describe('useTerminalSessions', () => {
       closeTerminalSession(id);
     });
 
-    expect(result.current.tabs).toEqual({ open: [], active: '' });
+    expect(result.current.tabs).toEqual({ open: [], active: '', pinned: [] });
     expect(result.current.sessions).toEqual({});
   });
 

@@ -1,3 +1,4 @@
+// 対応する要求: FR-34 (セッションタブのピン留め)
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEY, type PersistedState } from '../lib/storage';
@@ -28,7 +29,7 @@ describe('useSessionTabs', () => {
     expect(result.current.open).toEqual(['prof-a', 'prof-b']);
     expect(result.current.active).toBe('prof-b');
     const raw = readRaw();
-    expect(raw.awsSessions).toEqual({ open: ['prof-a', 'prof-b'], active: 'prof-b' });
+    expect(raw.awsSessions).toEqual({ open: ['prof-a', 'prof-b'], active: 'prof-b', pinned: [] });
     expect(raw.activeProfile).toBe('prof-b');
   });
 
@@ -39,7 +40,7 @@ describe('useSessionTabs', () => {
 
     act(() => result.current.closeSession('prof-a'));
     const raw = readRaw();
-    expect(raw.awsSessions).toEqual({ open: [], active: '' });
+    expect(raw.awsSessions).toEqual({ open: [], active: '', pinned: [] });
     expect(raw.activeProfile).toBeUndefined();
   });
 
@@ -71,7 +72,7 @@ describe('useSessionTabs', () => {
     act(() => result.current.openSession('abc123'));
 
     const raw = readRaw();
-    expect(raw.datadogOrgSessions).toEqual({ open: ['abc123'], active: 'abc123' });
+    expect(raw.datadogOrgSessions).toEqual({ open: ['abc123'], active: 'abc123', pinned: [] });
     expect(raw.activeProfile).toBe('prof-a');
     expect(raw.gcpProject).toBeUndefined();
   });
@@ -81,6 +82,27 @@ describe('useSessionTabs', () => {
     act(() => result.current.openSession('abc123'));
     act(() => result.current.closeSession('abc123'));
 
-    expect(readRaw().datadogOrgSessions).toEqual({ open: [], active: '' });
+    expect(readRaw().datadogOrgSessions).toEqual({ open: [], active: '', pinned: [] });
+  });
+
+  it('ピン留めが localStorage に保存され再マウントで復元される', () => {
+    const first = renderHook(() => useSessionTabs('awsSessions'));
+    act(() => first.result.current.openSession('prof-a'));
+    act(() => first.result.current.openSession('prof-b'));
+    act(() => first.result.current.togglePin('prof-b'));
+
+    expect(first.result.current.pinned).toEqual(['prof-b']);
+    expect(first.result.current.open).toEqual(['prof-b', 'prof-a']);
+    expect(readRaw().awsSessions).toEqual({
+      open: ['prof-b', 'prof-a'],
+      active: 'prof-b',
+      pinned: ['prof-b'],
+    });
+
+    first.unmount();
+    const second = renderHook(() => useSessionTabs('awsSessions'));
+    expect(second.result.current.pinned).toEqual(['prof-b']);
+    expect(second.result.current.open).toEqual(['prof-b', 'prof-a']);
+    expect(second.result.current.active).toBe('prof-b');
   });
 });

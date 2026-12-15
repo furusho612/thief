@@ -1,3 +1,4 @@
+// 対応する要求: FR-34 (セッションタブのピン留め)
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionTabItem } from './SessionTabs';
@@ -17,12 +18,14 @@ function renderTabs(overrides: Partial<Parameters<typeof SessionTabs>[0]> = {}) 
     onClose: vi.fn(),
     onReorder: vi.fn(),
     onSwapToVisible: vi.fn(),
+    onTogglePin: vi.fn(),
   };
   render(
     <SessionTabs
       items={items}
       activeId="aaa"
       addLabel="＋ プロファイルを追加"
+      pinnedIds={[]}
       picker={(close) => (
         <div data-testid="picker">
           <button onClick={close}>close picker</button>
@@ -129,5 +132,94 @@ describe('SessionTabs', () => {
     fireEvent.dragOver(tabs[2], { dataTransfer: {} });
     fireEvent.drop(tabs[2], { dataTransfer: {} });
     expect(handlers.onReorder).toHaveBeenCalledWith(0, 2);
+  });
+
+  it('ピン留めしたタブは draggable が false になる', () => {
+    renderTabs({ pinnedIds: ['aaa'] });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs[0]).toHaveAttribute('draggable', 'false');
+    expect(tabs[1]).toHaveAttribute('draggable', 'true');
+  });
+
+  it('ピン留めしたタブからドラッグを開始しない', () => {
+    const handlers = renderTabs({ pinnedIds: ['aaa'] });
+    const tabs = screen.getAllByRole('tab');
+    fireEvent.dragStart(tabs[0], { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
+    fireEvent.dragOver(tabs[2], { dataTransfer: {} });
+    expect(tabs[2]).not.toHaveClass('drop-target');
+    fireEvent.drop(tabs[2], { dataTransfer: {} });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+  });
+
+  it('ピン留めしたタブは drop-target にならず drop も受け付けない', () => {
+    const handlers = renderTabs({ pinnedIds: ['aaa'] });
+    const tabs = screen.getAllByRole('tab');
+    fireEvent.dragStart(tabs[1], { dataTransfer: { setData: vi.fn(), effectAllowed: '' } });
+    fireEvent.dragOver(tabs[0], { dataTransfer: {} });
+    expect(tabs[0]).not.toHaveClass('drop-target');
+    fireEvent.drop(tabs[0], { dataTransfer: {} });
+    expect(handlers.onReorder).not.toHaveBeenCalled();
+  });
+
+  it('ピン留めしたタブには閉じるボタンを表示しない', () => {
+    renderTabs({ pinnedIds: ['aaa'] });
+    expect(screen.queryByRole('button', { name: 'aaa を閉じる' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'bbb を閉じる' })).toBeInTheDocument();
+  });
+
+  it('ピン留めを解除すると閉じるボタンが表示される', () => {
+    const props = {
+      items,
+      activeId: 'aaa',
+      addLabel: '＋ プロファイルを追加',
+      picker: () => <div />,
+      onActivate: vi.fn(),
+      onClose: vi.fn(),
+      onReorder: vi.fn(),
+      onSwapToVisible: vi.fn(),
+      onTogglePin: vi.fn(),
+    };
+    const { rerender } = render(<SessionTabs {...props} pinnedIds={['aaa']} />);
+    expect(screen.queryByRole('button', { name: 'aaa を閉じる' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('tab')[0]).toHaveAttribute('draggable', 'false');
+    rerender(<SessionTabs {...props} pinnedIds={[]} />);
+    expect(screen.getByRole('button', { name: 'aaa を閉じる' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab')[0]).toHaveAttribute('draggable', 'true');
+  });
+
+  it('ピン留めボタンのクリックで onTogglePin が呼ばれ onActivate は呼ばれない', () => {
+    const handlers = renderTabs();
+    fireEvent.click(screen.getByRole('button', { name: 'bbb をピン留め' }));
+    expect(handlers.onTogglePin).toHaveBeenCalledWith('bbb');
+    expect(handlers.onActivate).not.toHaveBeenCalled();
+  });
+
+  it('ピン留め中のタブのボタンは解除のラベルと aria-pressed を持つ', () => {
+    renderTabs({ pinnedIds: ['aaa'] });
+    expect(screen.getByRole('button', { name: 'aaa のピン留めを解除' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'bbb をピン留め' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+  });
+
+  it('visibleCountOverride をピン留め数より小さくしてもピン留めタブは表示される', () => {
+    renderTabs({ pinnedIds: ['aaa', 'bbb'], visibleCountOverride: 0 });
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]).toHaveTextContent('aaa');
+    expect(tabs[1]).toHaveTextContent('bbb');
+    expect(screen.getByText('他 1 ▾')).toBeInTheDocument();
+  });
+
+  it('「他 N ▾」メニュー内のピン留めボタンで onTogglePin が呼ばれる', () => {
+    const handlers = renderTabs({ visibleCountOverride: 2 });
+    fireEvent.click(screen.getByText('他 1 ▾'));
+    fireEvent.click(screen.getByRole('button', { name: 'ccc をピン留め' }));
+    expect(handlers.onTogglePin).toHaveBeenCalledWith('ccc');
+    expect(handlers.onSwapToVisible).not.toHaveBeenCalled();
   });
 });

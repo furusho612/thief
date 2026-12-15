@@ -13,16 +13,25 @@ export const SESSION_TAB_METRICS = {
 } as const;
 
 // availableWidth (タブ列に使える幅) に収まる表示タブ数を返す。
-// 全タブが収まるなら tabCount。溢れる場合は「他 N ▾」ボタンの幅を確保した
-// 上で入る本数 (最低 1、最大 tabCount - 1) を返す。
+// 全タブが収まるなら tabCount。溢れる場合、ピン留めが無ければ「他 N ▾」ボタンの
+// 幅を確保した上で入る本数 (最低 1、最大 tabCount - 1) を返す。
+// pinnedCount は先頭から必ず表示するピン留めの本数。ピン留め分の幅を先に確保し、
+// 残りに非ピン留めを詰める。ピン留めだけで幅を超える場合もピン留めは表示し、
+// 非ピン留めは 0 本にする。
 export function computeVisibleTabCount(
   availableWidth: number,
   tabCount: number,
   m: typeof SESSION_TAB_METRICS = SESSION_TAB_METRICS,
+  pinnedCount = 0,
 ): number {
   if (tabCount <= 0) return 0;
+  const pinned = Math.min(Math.max(0, pinnedCount), tabCount);
   const per = m.tabWidth + m.gap;
   if (tabCount * per <= availableWidth) return tabCount;
   const fit = Math.floor((availableWidth - m.moreButtonWidth) / per);
-  return Math.max(1, Math.min(tabCount - 1, fit));
+  if (pinned === 0) return Math.max(1, Math.min(tabCount - 1, fit));
+  const nonPinned = tabCount - pinned;
+  if (nonPinned === 0) return pinned;
+  const fitNonPinned = Math.floor((availableWidth - m.moreButtonWidth - pinned * per) / per);
+  return pinned + Math.max(0, Math.min(nonPinned - 1, fitNonPinned));
 }

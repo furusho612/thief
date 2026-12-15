@@ -24,7 +24,7 @@ export interface PersistedState {
   gcpProject?: string;
   // Cloud Logging の SUMMARY 列に先頭表示するフィールドキー (選択順 = 表示順)
   gcpLogSummaryFields?: string[];
-  // セッションタブ (開いている複数セッション + アクティブ)
+  // セッションタブ (開いている複数セッション + アクティブ + ピン留め)
   awsSessions?: SessionTabsState;
   gcpSessions?: SessionTabsState;
   // Datadog の組織タブ。組織単位の選択は当初からタブで導入したため、
@@ -77,7 +77,7 @@ function migrateSessions(
     // 旧形式のみ → 単一タブとして引き継ぐ。旧形式も無ければ未定義のまま
     // (初回起動: 一覧ロード後の自動オープンに任せる)。
     if (legacy === '') return undefined;
-    return normalizeSessionState({ open: [legacy], active: legacy });
+    return normalizeSessionState({ open: [legacy], active: legacy, pinned: [] });
   }
   let next = normalizeSessionState(sessions);
   // 旧バージョンに戻って選択変更した後に新バージョンへ来た場合、旧フィールド

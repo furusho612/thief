@@ -266,6 +266,19 @@ export const Icons: Record<string, IconComponent> = {
       }
     />
   ),
+  // セッションタブのピン留め。押しピンを上から見た形にする
+  pin: (p = {}) => (
+    <Icon
+      {...p}
+      d={
+        <>
+          <path d="M9 4h6" />
+          <path d="M10 4v5l-4 4h12l-4-4V4" />
+          <path d="M12 13v7" />
+        </>
+      }
+    />
+  ),
   filter: (p = {}) => <Icon {...p} d="M3 5h18l-7 9v6l-4-2v-4z" />,
   plus: (p = {}) => <Icon {...p} d="M12 5v14M5 12h14" />,
   x: (p = {}) => <Icon {...p} d="M6 6l12 12M6 18L18 6" />,
