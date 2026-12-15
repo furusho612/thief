@@ -48,7 +48,7 @@ go ツールチェインと `golang.org/x/net` を更新して、`mise run backe
 ## 関連
 
 - docs/issues/closed/0231: 同じ手順で go と x/net を更新した前例。
-- docs/issues/0258: `mise run check` がこの更新を前提に通過する。
+- docs/issues/closed/0258: `mise run check` がこの更新を前提に通過する。
 
 ## 解決方法
 
