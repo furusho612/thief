@@ -1,8 +1,8 @@
 # Go ツールチェインを go1.27.5 に、golang.org/x/net を v0.64.0 に更新する
 
-Created: 2026-12-15
-Completed: 2026-12-15
-Model: DeepSeek V4.1 Flash 1214
+- Created: 2026-12-15
+- Model: DeepSeek V4.1 Flash 1214
+- Completed: 2026-12-15
 
 ## 背景
 
@@ -19,6 +19,11 @@ Model: DeepSeek V4.1 Flash 1214
 
 go ツールチェインと `golang.org/x/net` を更新して、`mise run backend:vuln` が影響する脆弱性 0 件で終了し、`mise run check` が通過する状態に戻す。
 
+## 対応方針
+
+`mise.toml` の `[tools].go` と `backend/go.mod` の `toolchain` 行を go1.27.5 に揃え、`golang.org/x/net` を v0.64.0 に更新する。
+`mise run backend:vuln` が影響する脆弱性 0 件で終了し、`mise run check` が通過することを確認する。
+
 ## 設計判断
 
 - `mise.toml` の `[tools].go` を `1.27.5` に、`backend/go.mod` の `toolchain` 行を `go1.27.5` に同時に更新する。
@@ -27,8 +32,8 @@ go ツールチェインと `golang.org/x/net` を更新して、`mise run backe
 - go だけを更新し、`golang.org/x/net` を v0.62.0 のままにする案は採らない。x/net のモジュールに由来する GO-2026-7052 と GO-2026-7051 が残り、`mise run backend:vuln` が失敗し続けるためである。
 - `golang.org/x/net` だけを更新する案は採らない。標準ライブラリに由来する 4 件が残るためである。
 - `golang.org/x/net` を v0.63.0 にする案は採らない。修正版は v0.64.0 であり、v0.63.0 では 2 件が残る。
-- `backend/go.mod` の `go` ディレクティブは変更しない (現在の `go 1.27` のまま)。
-- `docs/issues/0258` の WAF の IP Set 表示は、この issue を先に取り込むことで `mise run check` を通過した状態で完了できる。0258 の変更とは独立している。
+- `backend/go.mod` の `go` ディレクティブは変更しない (現在の `go 1.27.0` のまま)。
+- `docs/issues/closed/0258` の WAF の IP Set 表示は、この issue を先に取り込むことで `mise run check` を通過した状態で完了できる。0258 の変更とは独立している。
 
 ## 完了条件
 

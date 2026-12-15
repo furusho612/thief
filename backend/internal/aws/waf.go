@@ -429,10 +429,12 @@ func wafRuleIPSets(st *waftypes.Statement, ipSets map[string]WAFIPSet) []WAFIPSe
 }
 
 // statementIPSetARNs は Statement と入れ子の Statement から IPSetReferenceStatement の
-// ARN を出現順に集める。同じ ARN は 1 回にまとめる。子 Statement を持つのは
-// AndStatement.Statements、OrStatement.Statements、NotStatement.Statement、
-// ManagedRuleGroupStatement.ScopeDownStatement、RateBasedStatement.ScopeDownStatement の
-// 5 経路 (aws-sdk-go-v2 wafv2 の Statement)。カスタムルールグループの参照先は辿らない。
+// ARN を出現順に集める。同じ ARN は 1 回にまとめる。ARN が nil または空文字の参照は
+// 取得先の IP Set を特定できないため無視する (実 AWS の ARN は必須フィールド)。
+// 子 Statement を持つのは AndStatement.Statements、OrStatement.Statements、
+// NotStatement.Statement、ManagedRuleGroupStatement.ScopeDownStatement、
+// RateBasedStatement.ScopeDownStatement の 5 経路 (aws-sdk-go-v2 wafv2 の Statement)。
+// カスタムルールグループの参照先は辿らない。
 func statementIPSetARNs(st *waftypes.Statement) []string {
 	var arns []string
 	seen := make(map[string]bool)
@@ -482,15 +484,16 @@ func wafACLIPSetARNs(rules []waftypes.Rule) []string {
 }
 
 // wafIPSetNameID は IP Set の ARN から名前と ID を取り出す。WAFv2 の IP Set ARN は
-// arn:aws:wafv2:<region>:<account>:<scope>/ipset/<name>/<id> の形式で、末尾 2 セグメントが
-// 名前と ID になる。想定外の形式では空文字を返す。
+// arn:aws:wafv2:<region>:<account>:<scope>/ipset/<name>/<id> の形式で、"/" で区切ると
+// 4 セグメントになり [1] が "ipset"、[2] が名前、[3] が ID になる。この形式に一致しない
+// ARN (ルールグループや Web ACL の ARN、セグメント不足など) では空文字を返す。
 func wafIPSetNameID(arn string) (name, id string) {
 	parts := strings.Split(arn, "/")
-	if len(parts) < 2 {
+	if len(parts) != 4 || parts[1] != "ipset" {
 		return "", ""
 	}
-	name = parts[len(parts)-2]
-	id = parts[len(parts)-1]
+	name = parts[2]
+	id = parts[3]
 	if name == "" || id == "" {
 		return "", ""
 	}

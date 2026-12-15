@@ -1,8 +1,8 @@
 # WAF のルール詳細に IP Set の IP 一覧を表示する
 
-Created: 2026-12-15
-Completed: 2026-12-15
-Model: DeepSeek V4.1 Flash 1214
+- Created: 2026-12-15
+- Model: DeepSeek V4.1 Flash 1214
+- Completed: 2026-12-15
 
 ## 背景
 
@@ -15,6 +15,12 @@ WAF のルール詳細の JSON 表示は docs/issues/closed/0086 で実装済み
 ## 目的
 
 WAF の Web ACL でルールを選ぶと、ルールの詳細 JSON に加えて、そのルールが参照する IP Set の名前と IP アドレス (CIDR) の一覧を参照できる。Web UI と TUI の両方で参照できる。
+
+## 対応方針
+
+WAF の Web ACL の Rules タブでルールを選択したとき、既存のルール詳細 JSON の下に、そのルールが参照する IP Set の名前と IP アドレス一覧を JSON で表示する (Web UI と TUI の両方)。
+backend は `GetWebACL` の後にルールの Statement から IP Set の ARN を集めて `GetIPSet` を呼び、`GET /api/aws/profiles/{profile}/waf/rules` の各ルールに `ip_sets` として含める。
+IP Set の取得に失敗してもルール一覧は失敗させず、該当の IP Set に `fetch_failed` を立てる。
 
 ## 設計判断
 
@@ -70,4 +76,14 @@ WAF の Web ACL でルールを選ぶと、ルールの詳細 JSON に加えて�
 - contract: `backend/internal/contract/contract.go` の `Registry` に `WAFIPSet` を追加して 84 型にし、`contract_test.go` の件数期待値を 84 に更新した。`UPDATE_GOLDEN=1 go test ./internal/contract/` で `WAFRule.json`、`WAFIPSet.json`、`testdata/tags.golden` を再生成し、`frontend/src/types/contract.check.ts` に `WAFIPSetRaw` の検査を追加した。
 - ドキュメント: `docs/prd/thief.md` の FR-4 に WAF の IP Set の部分取得失敗を、FR-29 の WAF の Rules タブに IP Sets の表示を追記した。`CHANGES.md` の `## develop` の `[ADD]` の末尾にエントリを追加した。
 - `mise run check` は最初 fmt、lint、test が通過し、`backend:vuln` だけが環境の go1.27.4 の標準ライブラリと `golang.org/x/net` v0.62.0 に由来する 6 件 (GO-2026-7052、7051、7049、7039、7038、7037) を報告して失敗した。この変更は依存を変えておらず、go1.27.5 と `golang.org/x/net` v0.64.0 への更新が必要なため、別 issue 0259 で更新し、取り込み後に `mise run check` がすべて通過することを確認した。
-- 実 AWS での確認は認証情報が無いため行っていない。floci は WAF のルールと IP Set の投入に対応するか未確認で、今回の確認には使っていない。代替根拠は `waf_test.go` の純関数とモックのテスト、`tab_list_services_test.go` の TUI テスト、`normalize.test.ts` と `DrawerWAFRules.test.tsx` の frontend テスト、`ListWAFRules` → `listWAFIPSets` と `DrawerWAFRules` → `wafRuleFromRaw` の配線の読み合わせである。
+- 実 AWS での確認は認証情報が無いため行っていない。floci では WAF の IP Set と IP Set 参照ルールを投入して確認できた (下の「レビュー後の修正と floci での確認」を参照)。代替根拠は `waf_test.go` と `waf_ipset_test.go` の純関数とモックのテスト、`tab_list_services_test.go` の TUI テスト、`normalizeWaf.test.ts` と `DrawerWAFRules.test.tsx` の frontend テスト、`ListWAFRules` → `listWAFIPSets` と `DrawerWAFRules` → `wafRuleFromRaw` の配線の読み合わせである。
+
+### レビュー後の修正と floci での確認
+
+- TUI で `RuleJSON` が空のとき、`orDash` の `—` を上書きせず、`—` の後に `IP Sets` を並べるようにした。PRD の FR-29 の受け入れ基準 (`RuleJSON` が空のときは `—` が表示される) と Web UI の表示に合わせ、`TestWAFRulesTabIPSets` で `—` を検証する。
+- `wafIPSetNameID` が ARN を `/` で 4 セグメントに分割して `[1]` が `ipset` かつ名前と ID が空でない場合だけ名前と ID を返すようにし、`foo/bar` やルールグループの ARN を弾くようにした。ARN が nil または空文字の参照を無視する理由を `statementIPSetARNs` のコメントとテストに記録した。
+- `backend/internal/aws/waf_test.go` から IP Set 関連のテストを `backend/internal/aws/waf_ipset_test.go` に分け、先頭に要求 ID (FR-3、FR-4) を書いた。`tab_list_services_test.go` に FR-29、frontend の WAF のテストに FR-3 と FR-4 の要求 ID を書いた。
+- `frontend/src/lib/normalize.test.ts` から WAF の変換テストを `frontend/src/lib/normalizeWaf.test.ts` に分け、欠落ケースの型キャストを `WAFIPSetRaw[]` に直した。
+- `DrawerWAFRules.test.tsx` の取得失敗のケースを、成功と失敗の IP Set が混在する 2 件に拡張し、FR-4 の受け入れ基準「ほかの IP Set は表示される」を UI でも検証するようにした。
+- `backend/internal/contract/contract_test.go` の `TestFillUnsupportedKind` のコメントの型数を実際の 84 型に合わせた。
+- floci での確認 (2026-12-15): `mise run example:up` で floci を起動し、aws CLI で IP Set `thief-example-office-ips` (`192.0.2.0/24` と `198.51.100.7/32`) と、それを参照するルール `office-allow` (Priority 1、Allow) を持つ Web ACL `thief-example-ips-waf` を作成した。最新の `thief` を `HOME=example/home`、`THIEF_LISTEN_ADDR=127.0.0.1:18089` で起動し、`GET /api/aws/profiles/floci/waf/rules?region=ap-northeast-1&scope=REGIONAL&name=thief-example-ips-waf&id=0ffb1fb8-2ee7-4cdc-b559-ba15881fbc96` を呼ぶと、ルールの応答に `ip_sets` が入り、`name` が `thief-example-office-ips`、`ip_version` が `IPV4`、`addresses` が `192.0.2.0/24` と `198.51.100.7/32` になった。floci 側のログでも `GetWebACL` の後に `GetIPSet` が呼ばれていることを確認した。TUI の表示はユニットテストで確認した。

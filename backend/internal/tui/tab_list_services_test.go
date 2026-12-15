@@ -1,3 +1,5 @@
+// 対応する要求: FR-29 (全画面の TUI による AWS のリソースの一覧と詳細)。
+
 package tui
 
 import (
@@ -345,6 +347,9 @@ func TestWAFRulesTabIPSets(t *testing.T) {
 	view = tab.View(200, 40)
 	if !strings.Contains(view, "IP Sets") || !strings.Contains(view, `"name": "office-ips"`) {
 		t.Errorf("IP Sets must be shown even when RuleJSON is empty: %s", view)
+	}
+	if tab.detail == nil || !strings.HasPrefix(tab.detail.Text, dash+"\n\nIP Sets\n") {
+		t.Errorf("empty RuleJSON must keep dash before IP Sets: %+v", tab.detail)
 	}
 }
 
