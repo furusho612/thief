@@ -14,11 +14,13 @@ export interface AwsSessions {
   refetchProfiles: () => void;
   openProfiles: string[];
   activeProfile: string;
+  pinned: string[];
   activateProfile: (name: string) => void;
   openProfile: (name: string) => void;
   closeProfile: (name: string) => void;
   moveProfile: (from: number, to: number) => void;
   swapProfileToVisible: (name: string, visibleCount: number) => void;
+  togglePin: (name: string) => void;
 }
 
 export function useProfiles(): AwsSessions {
@@ -50,10 +52,12 @@ export function useProfiles(): AwsSessions {
     refetchProfiles: () => void query.refetch(),
     openProfiles: tabs.open,
     activeProfile: tabs.active,
+    pinned: tabs.pinned,
     activateProfile: tabs.activate,
     openProfile: tabs.openSession,
     closeProfile: tabs.closeSession,
     moveProfile: tabs.move,
     swapProfileToVisible: tabs.swapToVisible,
+    togglePin: tabs.togglePin,
   };
 }

@@ -41,6 +41,7 @@ export function AwsSessionTabs({ sessions }: AwsSessionTabsProps) {
       items={items}
       activeId={activeProfile}
       addLabel={t('awsSessionTabs.addLabel')}
+      pinnedIds={sessions.pinned}
       missingIds={missingIds}
       picker={(close, visibleCount) => (
         <AddSessionPicker
@@ -75,6 +76,7 @@ export function AwsSessionTabs({ sessions }: AwsSessionTabsProps) {
       onClose={sessions.closeProfile}
       onReorder={sessions.moveProfile}
       onSwapToVisible={sessions.swapProfileToVisible}
+      onTogglePin={sessions.togglePin}
     />
   );
 }

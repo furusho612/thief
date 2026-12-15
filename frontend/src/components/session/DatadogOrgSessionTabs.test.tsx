@@ -1,4 +1,5 @@
 // 組織タブの表示と、未ログインの組織を開いたときの自動ログイン開始の検証 (issue 0168)。
+// 対応する要求: FR-34 (セッションタブのピン留め)
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,8 @@ function newSessions(overrides: Partial<DatadogOrgSessions> = {}): DatadogOrgSes
     closeOrg: vi.fn(),
     moveOrg: vi.fn(),
     swapOrgToVisible: vi.fn(),
+    pinned: [],
+    togglePin: vi.fn(),
     ...overrides,
   };
 }
@@ -162,5 +165,16 @@ describe('DatadogOrgSessionTabs', () => {
 
     fireEvent.click(screen.getByText('Sub Org'));
     expect(mockedStart).toHaveBeenCalledTimes(1);
+  });
+
+  it('ピン留めの切り替えではログインを始めず togglePin を呼ぶ', () => {
+    mockAuthWindow();
+    const sessions = renderTabs(newSessions());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sub Org をピン留め' }));
+
+    expect(sessions.togglePin).toHaveBeenCalledWith('sub456');
+    expect(mockedStart).not.toHaveBeenCalled();
+    expect(window.open).not.toHaveBeenCalled();
   });
 });

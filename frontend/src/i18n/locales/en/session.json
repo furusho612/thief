@@ -5,9 +5,11 @@
     "hintMulti": "Each tab keeps its editor and history · Switch with ⌃1–{{max}}",
     "missingTitle": "{{label}} (not found in list)",
     "closeTab": "Close {{label}}",
+    "pinTab": "Pin {{label}}",
+    "unpinTab": "Unpin {{label}}",
     "more": "{{n}} more ▾",
     "moreMenuHead": "Hidden sessions · connections kept",
-    "moreMenuFoot": "Selecting swaps with the rightmost tab · running jobs continue"
+    "moreMenuFoot": "Selecting activates the session · running jobs continue"
   },
   "awsSessionTabs": {
     "addLabel": "＋ Add profile",

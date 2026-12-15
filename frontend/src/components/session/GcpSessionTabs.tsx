@@ -41,6 +41,7 @@ export function GcpSessionTabs({ sessions }: GcpSessionTabsProps) {
       items={items}
       activeId={activeProject}
       addLabel={t('gcpSessionTabs.addLabel')}
+      pinnedIds={sessions.pinned}
       missingIds={missingIds}
       picker={(close, visibleCount) => (
         <AddSessionPicker
@@ -76,6 +77,7 @@ export function GcpSessionTabs({ sessions }: GcpSessionTabsProps) {
       onClose={sessions.closeProject}
       onReorder={sessions.moveProject}
       onSwapToVisible={sessions.swapProjectToVisible}
+      onTogglePin={sessions.togglePin}
     />
   );
 }

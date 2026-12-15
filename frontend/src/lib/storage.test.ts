@@ -1,3 +1,4 @@
+// 対応する要求: FR-34 (セッションタブのピン留め)
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEY, loadPersisted, savePersisted } from './storage';
 
@@ -11,8 +12,8 @@ describe('loadPersisted のセッションマイグレーション', () => {
   it('旧形式 (activeProfile / gcpProject のみ) から単一タブを生成する', () => {
     setRaw({ activeProfile: 'prof-a', gcpProject: 'proj-x' });
     const state = loadPersisted();
-    expect(state.awsSessions).toEqual({ open: ['prof-a'], active: 'prof-a' });
-    expect(state.gcpSessions).toEqual({ open: ['proj-x'], active: 'proj-x' });
+    expect(state.awsSessions).toEqual({ open: ['prof-a'], active: 'prof-a', pinned: [] });
+    expect(state.gcpSessions).toEqual({ open: ['proj-x'], active: 'proj-x', pinned: [] });
   });
 
   it('旧形式も無いフレッシュ状態ではセッションを生成しない', () => {
@@ -26,7 +27,21 @@ describe('loadPersisted のセッションマイグレーション', () => {
       activeProfile: 'b',
       awsSessions: { open: ['a', 'b'], active: 'b' },
     });
-    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b'], active: 'b' });
+    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b'], active: 'b', pinned: [] });
+  });
+
+  it('ピン留めを持たない旧データはピン留めなしとして読み込む', () => {
+    setRaw({ awsSessions: { open: ['a', 'b'], active: 'b' } });
+    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b'], active: 'b', pinned: [] });
+  });
+
+  it('保存済みのピン留めを保持する', () => {
+    setRaw({ awsSessions: { open: ['b', 'a'], active: 'a', pinned: ['b'] } });
+    expect(loadPersisted().awsSessions).toEqual({
+      open: ['b', 'a'],
+      active: 'a',
+      pinned: ['b'],
+    });
   });
 
   it('旧バージョンで選択変更された activeProfile をタブ集合へ合流させる', () => {
@@ -35,7 +50,11 @@ describe('loadPersisted のセッションマイグレーション', () => {
       activeProfile: 'd',
       awsSessions: { open: ['a', 'b'], active: 'b' },
     });
-    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b', 'd'], active: 'd' });
+    expect(loadPersisted().awsSessions).toEqual({
+      open: ['a', 'b', 'd'],
+      active: 'd',
+      pinned: [],
+    });
   });
 
   it('旧バージョンで既オープンのタブへ切替されたケースは activate のみ', () => {
@@ -43,17 +62,17 @@ describe('loadPersisted のセッションマイグレーション', () => {
       activeProfile: 'a',
       awsSessions: { open: ['a', 'b'], active: 'b' },
     });
-    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b'], active: 'a' });
+    expect(loadPersisted().awsSessions).toEqual({ open: ['a', 'b'], active: 'a', pinned: [] });
   });
 
   it('全タブ閉状態 (open=[]) は旧フィールドが無ければ維持される', () => {
     setRaw({ awsSessions: { open: [], active: '' } });
-    expect(loadPersisted().awsSessions).toEqual({ open: [], active: '' });
+    expect(loadPersisted().awsSessions).toEqual({ open: [], active: '', pinned: [] });
   });
 
   it('破損した awsSessions を正規化する', () => {
     setRaw({ awsSessions: { open: ['a', 42, 'a', ''], active: 'zzz' } });
-    expect(loadPersisted().awsSessions).toEqual({ open: ['a'], active: 'a' });
+    expect(loadPersisted().awsSessions).toEqual({ open: ['a'], active: 'a', pinned: [] });
   });
 
   it('非文字列の activeProfile では生成しない', () => {
@@ -76,7 +95,7 @@ describe('loadPersisted のセッションマイグレーション', () => {
     setRaw({ view: 'bigquery', activeProfile: 'a' });
     const state = loadPersisted();
     expect(state.view).toBe('gcp');
-    expect(state.awsSessions).toEqual({ open: ['a'], active: 'a' });
+    expect(state.awsSessions).toEqual({ open: ['a'], active: 'a', pinned: [] });
   });
 
   it('JSON 破損時は空状態にフォールバックする', () => {
@@ -91,7 +110,11 @@ describe('loadPersisted のセッションマイグレーション', () => {
 
   it('破損した datadogOrgSessions を正規化する', () => {
     setRaw({ datadogOrgSessions: { open: ['abc123', 42, 'abc123', ''], active: 'zzz' } });
-    expect(loadPersisted().datadogOrgSessions).toEqual({ open: ['abc123'], active: 'abc123' });
+    expect(loadPersisted().datadogOrgSessions).toEqual({
+      open: ['abc123'],
+      active: 'abc123',
+      pinned: [],
+    });
   });
 
   it('正常な datadogOrgSessions をそのまま読み出す', () => {
@@ -99,6 +122,7 @@ describe('loadPersisted のセッションマイグレーション', () => {
     expect(loadPersisted().datadogOrgSessions).toEqual({
       open: ['abc123', 'sub456'],
       active: 'sub456',
+      pinned: [],
     });
   });
 });

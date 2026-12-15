@@ -14,11 +14,13 @@ export interface DatadogOrgSessions {
   error: Error | null;
   openOrgs: string[];
   activeOrg: string;
+  pinned: string[];
   activateOrg: (id: string) => void;
   openOrg: (id: string) => void;
   closeOrg: (id: string) => void;
   moveOrg: (from: number, to: number) => void;
   swapOrgToVisible: (id: string, visibleCount: number) => void;
+  togglePin: (id: string) => void;
 }
 
 export function useActiveDatadogOrg(): DatadogOrgSessions {
@@ -44,10 +46,12 @@ export function useActiveDatadogOrg(): DatadogOrgSessions {
     error: query.error,
     openOrgs: tabs.open,
     activeOrg: tabs.active,
+    pinned: tabs.pinned,
     activateOrg: tabs.activate,
     openOrg: tabs.openSession,
     closeOrg: tabs.closeSession,
     moveOrg: tabs.move,
     swapOrgToVisible: tabs.swapToVisible,
+    togglePin: tabs.togglePin,
   };
 }
