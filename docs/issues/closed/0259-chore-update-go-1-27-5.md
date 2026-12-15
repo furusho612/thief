@@ -1,6 +1,7 @@
 # Go ツールチェインを go1.27.5 に、golang.org/x/net を v0.64.0 に更新する
 
 Created: 2026-12-15
+Completed: 2026-12-15
 Model: DeepSeek V4.1 Flash 1214
 
 ## 背景
@@ -43,3 +44,12 @@ go ツールチェインと `golang.org/x/net` を更新して、`mise run backe
 
 - docs/issues/closed/0231: 同じ手順で go と x/net を更新した前例。
 - docs/issues/0258: `mise run check` がこの更新を前提に通過する。
+
+## 解決方法
+
+- `mise.toml` の `[tools].go` を `1.27.4` から `1.27.5` に、`backend/go.mod` の `toolchain` 行を `go1.27.4` から `go1.27.5` に同時に更新した。
+- `mise install go@1.27.5` で go1.27.5 を導入した。
+- `backend` で `mise exec -- go get golang.org/x/net@v0.64.0` を実行し、`mise run backend:tidy` で `go.mod` と `go.sum` を整理した。`golang.org/x/net` は `v0.64.0 // indirect` のままである。あわせて、`golang.org/x/net` v0.64.0 が要求するため `golang.org/x/crypto` が `v0.59.0` から `v0.60.0` (`// indirect`) に上がった。
+- `mise run backend:vuln` を実行し、影響する脆弱性が 0 件で終了コード 0 になることを確認した。6 件 (GO-2026-7052、7051、7049、7039、7038、7037) は解消した。
+- `mise run check` を実行し、fmt、lint、vuln、test のすべてが通過することを確認した。
+- `CHANGES.md` の `## develop` の `### misc` の先頭にエントリを追加した。
