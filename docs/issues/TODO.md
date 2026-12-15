@@ -173,3 +173,4 @@
 - [ ] `eslint` と `typescript-eslint` が `minimatch` 11 系を要求するようになったら、`frontend/package.json` の `overrides` から `minimatch` を外し、lock を更新して `npm ls minimatch` と `npm audit` を再確認したい (docs/issues/closed/0242)
 - [ ] テストが守る要求 ID をテスト名か module doc に書く取り決めと、`FR-N` を引用するテストが 1 件しかない実装の乖離を解消したい (要求 ID とテストの対応をどの層で担保するかを決める必要がある)
 - [x] リソース一覧のチェックボックスに意味を持たせ、チェックした行の件数を `<選択数>/<総数>` で表示したい (docs/issues/closed/0244)
+- [x] セッションタブ (AWS プロファイル / Google Cloud プロジェクト / Datadog 組織) をピン留めできるようにしたい (ピン留めしたタブは先頭に固定し、閉じる操作とドラッグによる並べ替えを受け付けず、タブバーに収まらないときも表示する) (docs/issues/closed/0260)
