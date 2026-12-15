@@ -382,7 +382,7 @@ func TestNewWAFRule(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := newWAFRule(tt.rule)
+			got := newWAFRule(tt.rule, nil)
 			// RuleJSON はフィールド追加時に既存ケースの期待値を巨大化させないため、
 			// 個別に wafRuleJSON の出力と一致するかだけを検証する (配線の検証)。
 			if got.Name != tt.want.Name || got.Priority != tt.want.Priority ||
@@ -391,6 +391,10 @@ func TestNewWAFRule(t *testing.T) {
 			}
 			if want := wafRuleJSON(tt.rule); got.RuleJSON != want {
 				t.Errorf("RuleJSON = %q want %q", got.RuleJSON, want)
+			}
+			// 既存ケースのルールは ARN を持つ IP Set を参照しないため IPSets は空になる。
+			if len(got.IPSets) != 0 {
+				t.Errorf("IPSets = %#v want empty", got.IPSets)
 			}
 		})
 	}

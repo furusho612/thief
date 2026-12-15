@@ -94,6 +94,13 @@ func (s *wafService) Tabs() []TabSpec {
 								text = buf.String()
 							}
 						}
+						if len(rule.IPSets) > 0 {
+							if b, err := json.MarshalIndent(rule.IPSets, "", "  "); err == nil {
+								// RuleJSON が空のときは orDash の — を残したまま後ろに並べる
+								// (PRD の FR-29 の受け入れ基準と Web UI の表示に合わせる)。
+								text += "\n\nIP Sets\n" + string(b)
+							}
+						}
 						return &TabDetail{Title: "Rule detail", Text: text}
 					},
 					nil,

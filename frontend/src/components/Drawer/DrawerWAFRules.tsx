@@ -7,6 +7,8 @@
 // 行を選択すると、一覧の下にそのルールの ruleJson (Statement を含むルール定義全体)
 // を整形して併置表示する。差し替え方式 (DrawerObjectBrowser) ではなく併置を採るのは、
 // 行を切り替えながら JSON を見比べる用途で一覧が見え続ける必要があるため。
+// ルールが IP Set を参照する場合は、ruleJson の下に IP Set と IP アドレス一覧の
+// 整形済み JSON も併置表示する。
 import { useMemo, useState } from 'react';
 import { useResources, useWAFRules } from '../../api/queries';
 import { wafFromRaw } from '../../lib/normalize';
@@ -79,6 +81,12 @@ export function DrawerWAFRules({ profile, region, id, name }: DrawerWAFRulesProp
         <>
           <h3>{selectedRule.name}</h3>
           <RuleJSONDetail ruleJson={selectedRule.ruleJson} />
+          {selectedRule.ipSets.length > 0 && (
+            <>
+              <h3>IP Sets ({selectedRule.ipSets.length})</h3>
+              <pre className="logbox">{JSON.stringify(selectedRule.ipSets, null, 2)}</pre>
+            </>
+          )}
         </>
       )}
     </div>

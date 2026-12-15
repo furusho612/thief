@@ -1,0 +1,10 @@
+{
+  "name": "s1",
+  "id": "s2",
+  "arn": "s3",
+  "ip_version": "s4",
+  "addresses": [
+    "s5"
+  ],
+  "fetch_failed": true
+}

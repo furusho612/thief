@@ -3,7 +3,7 @@ module github.com/sfuruya0612/thief/backend
 go 1.27.0
 
 // mise.toml の [tools].go と同一バージョンに揃える (AGENTS.md「backend ビルドと CI」参照)
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	cloud.google.com/go/bigquery v1.86.2
@@ -140,10 +140,10 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0 // indirect
 	go.opentelemetry.io/otel/sdk/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/exp v0.0.0-20261109185158-a52e3aef5920 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/telemetry v0.0.0-20261111153349-cdaf7e97dd7b // indirect

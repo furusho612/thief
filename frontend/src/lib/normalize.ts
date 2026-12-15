@@ -95,6 +95,8 @@ import type {
   SSOLoginStartRow,
   TimeseriesResponseRaw,
   TimeseriesResponseRow,
+  WAFIPSetRaw,
+  WAFIPSet,
   WAFRaw,
   WAFRow,
   WAFRuleRaw,
@@ -730,6 +732,17 @@ export function wafFromRaw(raw: WAFRaw, region: string): WAFRow {
   };
 }
 
+export function wafIPSetFromRaw(raw: WAFIPSetRaw): WAFIPSet {
+  return {
+    name: raw.name,
+    id: raw.id,
+    arn: raw.arn,
+    ipVersion: raw.ip_version ?? '',
+    addresses: raw.addresses ?? [],
+    fetchFailed: raw.fetch_failed ?? false,
+  };
+}
+
 export function wafRuleFromRaw(raw: WAFRuleRaw): WAFRuleRow {
   return {
     id: raw.name,
@@ -738,6 +751,7 @@ export function wafRuleFromRaw(raw: WAFRuleRaw): WAFRuleRow {
     action: raw.action,
     statement: raw.statement,
     ruleJson: raw.rule_json ?? '',
+    ipSets: (raw.ip_sets ?? []).map(wafIPSetFromRaw),
   };
 }
 

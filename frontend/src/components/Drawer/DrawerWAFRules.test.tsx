@@ -1,3 +1,5 @@
+// 対応する要求: FR-3 (リソースの詳細)、FR-4 (部分的な取得失敗の表示)。
+// WAF の Drawer の Rules タブで、ルール選択時の詳細 JSON と IP Set の表示を検証する。
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -315,6 +317,141 @@ describe('DrawerWAFRules', () => {
     expect(container.querySelector('pre.logbox')).not.toBeNull();
     const headings = Array.from(container.querySelectorAll('h3')).map((h) => h.textContent);
     expect(headings).toContain('rate-limit');
+  });
+
+  it('IP Set を参照するルールを選択すると IP Sets の見出しと IP 一覧の整形済み JSON が表示される', async () => {
+    mockFetch([wafListItem({ id: 'acl-1', name: 'edge-acl', scope: 'REGIONAL' })], () =>
+      okJson([
+        {
+          name: 'office-allow',
+          priority: 1,
+          action: 'Allow',
+          statement: 'IPSetReference',
+          rule_json: '{"Name":"office-allow"}',
+          ip_sets: [
+            {
+              name: 'office-ips',
+              id: 'abc-123',
+              arn: 'arn:aws:wafv2:ap-northeast-1:123456789012:regional/ipset/office-ips/abc-123',
+              ip_version: 'IPV4',
+              addresses: ['192.0.2.0/24', '198.51.100.7/32'],
+            },
+          ],
+        },
+      ]),
+    );
+
+    const { container } = renderWithQC(
+      <DrawerWAFRules profile="test" region="ap-northeast-1" id="acl-1" name="edge-acl" />,
+    );
+    await waitFor(() => expect(container.textContent).toContain('Rules (1)'));
+
+    clickRow(container, 'office-allow');
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('pre.logbox')).toHaveLength(2);
+    });
+    const headings = Array.from(container.querySelectorAll('h3')).map((h) => h.textContent);
+    expect(headings).toContain('IP Sets (1)');
+    const pre = container.querySelectorAll('pre.logbox')[1];
+    expect(pre.textContent).toBe(
+      JSON.stringify(
+        [
+          {
+            name: 'office-ips',
+            id: 'abc-123',
+            arn: 'arn:aws:wafv2:ap-northeast-1:123456789012:regional/ipset/office-ips/abc-123',
+            ipVersion: 'IPV4',
+            addresses: ['192.0.2.0/24', '198.51.100.7/32'],
+            fetchFailed: false,
+          },
+        ],
+        null,
+        2,
+      ),
+    );
+    expect(pre.textContent).toContain('192.0.2.0/24');
+    expect(pre.textContent).toContain('198.51.100.7/32');
+  });
+
+  it('IP Set を参照しないルールを選択したとき IP Sets の見出しと 2 つ目の pre は出ない', async () => {
+    mockFetch([wafListItem({ id: 'acl-1', name: 'edge-acl', scope: 'REGIONAL' })], () =>
+      okJson([
+        {
+          name: 'rate-limit',
+          priority: 1,
+          action: 'Block',
+          statement: 'RateBased',
+          rule_json: '{"Name":"rate-limit"}',
+          ip_sets: [],
+        },
+      ]),
+    );
+
+    const { container } = renderWithQC(
+      <DrawerWAFRules profile="test" region="ap-northeast-1" id="acl-1" name="edge-acl" />,
+    );
+    await waitFor(() => expect(container.textContent).toContain('Rules (1)'));
+
+    clickRow(container, 'rate-limit');
+
+    await waitFor(() => {
+      expect(container.querySelector('pre.logbox')).not.toBeNull();
+    });
+    expect(container.querySelectorAll('pre.logbox')).toHaveLength(1);
+    const headings = Array.from(container.querySelectorAll('h3')).map((h) => h.textContent);
+    expect(headings.some((h) => h?.includes('IP Sets'))).toBe(false);
+  });
+
+  it('取得に失敗した IP Set があっても詳細 JSON とほかの IP Set も表示される', async () => {
+    mockFetch([wafListItem({ id: 'acl-1', name: 'edge-acl', scope: 'REGIONAL' })], () =>
+      okJson([
+        {
+          name: 'office-allow',
+          priority: 1,
+          action: 'Allow',
+          statement: 'IPSetReference',
+          rule_json: '{"Name":"office-allow"}',
+          ip_sets: [
+            {
+              name: 'office-ips',
+              id: 'abc-123',
+              arn: 'arn:aws:wafv2:ap-northeast-1:123456789012:regional/ipset/office-ips/abc-123',
+              ip_version: 'IPV4',
+              addresses: ['192.0.2.0/24'],
+            },
+            {
+              name: 'partner-ips',
+              id: 'def-456',
+              arn: 'arn:aws:wafv2:ap-northeast-1:123456789012:regional/ipset/partner-ips/def-456',
+              ip_version: '',
+              addresses: [],
+              fetch_failed: true,
+            },
+          ],
+        },
+      ]),
+    );
+
+    const { container } = renderWithQC(
+      <DrawerWAFRules profile="test" region="ap-northeast-1" id="acl-1" name="edge-acl" />,
+    );
+    await waitFor(() => expect(container.textContent).toContain('Rules (1)'));
+
+    clickRow(container, 'office-allow');
+
+    await waitFor(() => {
+      expect(container.querySelectorAll('pre.logbox')).toHaveLength(2);
+    });
+    const headings = Array.from(container.querySelectorAll('h3')).map((h) => h.textContent);
+    expect(headings).toContain('IP Sets (2)');
+    const pres = container.querySelectorAll('pre.logbox');
+    expect(pres[0].textContent).toBe(JSON.stringify({ Name: 'office-allow' }, null, 2));
+    const ipSetsPre = pres[1];
+    expect(ipSetsPre.textContent).toContain('office-ips');
+    expect(ipSetsPre.textContent).toContain('192.0.2.0/24');
+    expect(ipSetsPre.textContent).toContain('partner-ips');
+    expect(ipSetsPre.textContent).toContain('"fetchFailed": true');
   });
 
   it('選択中のルール名が再取得後の一覧から消えたとき pre が消えどの行にも selected クラスが付かない', async () => {

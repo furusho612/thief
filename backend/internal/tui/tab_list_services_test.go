@@ -1,3 +1,5 @@
+// 対応する要求: FR-29 (全画面の TUI による AWS のリソースの一覧と詳細)。
+
 package tui
 
 import (
@@ -293,6 +295,61 @@ func TestELBEmptyStatesAndDetailError(t *testing.T) {
 	targetFailed = applyTabCmd(t, targetFailed, cmd).(*listDetailTab)
 	if view := targetFailed.View(120, 30); !strings.Contains(view, "health boom") || !strings.Contains(view, "tg") {
 		t.Errorf("target detail error must keep the list: %s", view)
+	}
+}
+
+func TestWAFRulesTabIPSets(t *testing.T) {
+	ipSet := aws.WAFIPSet{
+		Name:      "office-ips",
+		ID:        "abc-123",
+		ARN:       "arn:aws:wafv2:ap-northeast-1:123456789012:regional/ipset/office-ips/abc-123",
+		IPVersion: "IPV4",
+		Addresses: []string{"192.0.2.0/24", "198.51.100.7/32"},
+	}
+	rules := []aws.WAFRule{
+		{Name: "with-ipset", RuleJSON: `{"Name":"with-ipset"}`, IPSets: []aws.WAFIPSet{ipSet}},
+		{Name: "no-ipset", RuleJSON: `{"Name":"no-ipset"}`, IPSets: []aws.WAFIPSet{}},
+		{Name: "ipset-only", IPSets: []aws.WAFIPSet{ipSet}},
+	}
+	svc := NewWAFServiceWithRules(nil, func(context.Context, string, string, string, string, string) ([]aws.WAFRule, error) {
+		return rules, nil
+	}).(TabProvider)
+	row := wafRow{res: aws.WAFResource{ID: "id", Name: "acl", Scope: "REGIONAL"}}
+	tab := newTabForTest(t, svc.Tabs(), "rules", row).(*listDetailTab)
+	tab.SetSize(200, 40)
+	tab = loadTab(t, tab).(*listDetailTab)
+
+	next, _, _, _ := tab.Update(keyMsg("enter"))
+	tab = next.(*listDetailTab)
+	view := tab.View(200, 40)
+	for _, want := range []string{`"Name": "with-ipset"`, "IP Sets", `"name": "office-ips"`, "192.0.2.0/24", "198.51.100.7/32"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("detail view must contain %q: %s", want, view)
+		}
+	}
+
+	next, _, _, _ = tab.Update(keyMsg("esc"))
+	tab = next.(*listDetailTab)
+	next, _, _, _ = tab.Update(keyMsg("down"))
+	tab = next.(*listDetailTab)
+	next, _, _, _ = tab.Update(keyMsg("enter"))
+	tab = next.(*listDetailTab)
+	if view := tab.View(200, 40); strings.Contains(view, "IP Sets") {
+		t.Errorf("detail view without IP Sets must not contain IP Sets: %s", view)
+	}
+
+	next, _, _, _ = tab.Update(keyMsg("esc"))
+	tab = next.(*listDetailTab)
+	next, _, _, _ = tab.Update(keyMsg("down"))
+	tab = next.(*listDetailTab)
+	next, _, _, _ = tab.Update(keyMsg("enter"))
+	tab = next.(*listDetailTab)
+	view = tab.View(200, 40)
+	if !strings.Contains(view, "IP Sets") || !strings.Contains(view, `"name": "office-ips"`) {
+		t.Errorf("IP Sets must be shown even when RuleJSON is empty: %s", view)
+	}
+	if tab.detail == nil || !strings.HasPrefix(tab.detail.Text, dash+"\n\nIP Sets\n") {
+		t.Errorf("empty RuleJSON must keep dash before IP Sets: %+v", tab.detail)
 	}
 }
 

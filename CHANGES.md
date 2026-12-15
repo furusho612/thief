@@ -492,9 +492,13 @@
   - @sfuruya0612
 - [ADD] Web の Layout = Workbench で、Drawer をオーバーレイではなく表の右 (または下) に並ぶ docked なペインにする (backdrop が無く、表と詳細を同時に操作できる。ドラッグで幅 / 高さを変えられ、Standard と同じキーで保存される。分割中は各ペインの中に収まる。ESC で閉じる。Standard の Drawer は変わらない。docs/issues/closed/0213)
   - @sfuruya0612
+- [ADD] Web と TUI の WAF のルール詳細に、ルールが参照する IP Set と IP アドレス一覧を表示する (ルールの詳細 JSON の下に `IP Sets` の見出しと IP Set の名前・ARN・IP バージョン・アドレス一覧の JSON を表示する。`GET /api/aws/profiles/{profile}/waf/rules` の各ルールに `ip_sets` を追加し、`GetIPSet` で取得する。取得に失敗した IP Set は `fetch_failed` を立ててほかのルールと IP Set の表示を続ける。追加の権限 `wafv2:GetIPSet` が要る。issue 0258)
+  - @sfuruya0612
 
 ### misc
 
+- Go のツールチェインを go1.27.4 から go1.27.5 に、`golang.org/x/net` を v0.62.0 から v0.64.0 に更新し、govulncheck が標準ライブラリと x/net に由来して報告していた 6 件の脆弱性 (GO-2026-7052、7051、7049、7039、7038、7037) を解消する (mise.toml の [tools].go と backend/go.mod の toolchain 行を同時に更新する。docs/issues/closed/0145 の運用。issue 0259)
+  - @sfuruya0612
 - Go のツールチェインを go1.26.6 から go1.26.10 に、`golang.org/x/net` を v0.59.0 から v0.60.0 に更新し、govulncheck が標準ライブラリと x/net に由来して報告していた 12 件の脆弱性を解消する (mise.toml の [tools].go と backend/go.mod の toolchain 行を同時に更新する。docs/issues/closed/0145 の運用。issue 0231)
   - @sfuruya0612
 - GitHub Actions の CI を追加し、`pull_request`、`main` への `push`、毎週月曜 0:00 UTC の `schedule` で `mise run check` を実行する (ubuntu-latest で `jdx/mise-action` を使ってツールを導入し、`mise run ci:setup` (`go mod download` と `npm ci`) の後に `check` を実行し、`git status --porcelain` で差分と未追跡ファイルを検証する。Linux の `go test -race` は cgo を要するため、`backend:test` が `go env GOOS` を見て `CGO_ENABLED=1` をコマンド単位で上書きする。`check` は `fmt` の完了後に `lint`、`vuln`、`test` を並列で実行する。`actions/checkout` と `jdx/mise-action` の `uses` はタグではなくコミット SHA で固定する。ADR 0035。issue 0232)
