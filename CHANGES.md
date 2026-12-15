@@ -495,6 +495,8 @@
 
 ### misc
 
+- Go のツールチェインを go1.27.4 から go1.27.5 に、`golang.org/x/net` を v0.62.0 から v0.64.0 に更新し、govulncheck が標準ライブラリと x/net に由来して報告していた 6 件の脆弱性 (GO-2026-7052、7051、7049、7039、7038、7037) を解消する (mise.toml の [tools].go と backend/go.mod の toolchain 行を同時に更新する。docs/issues/closed/0145 の運用。issue 0259)
+  - @sfuruya0612
 - Go のツールチェインを go1.26.6 から go1.26.10 に、`golang.org/x/net` を v0.59.0 から v0.60.0 に更新し、govulncheck が標準ライブラリと x/net に由来して報告していた 12 件の脆弱性を解消する (mise.toml の [tools].go と backend/go.mod の toolchain 行を同時に更新する。docs/issues/closed/0145 の運用。issue 0231)
   - @sfuruya0612
 - GitHub Actions の CI を追加し、`pull_request`、`main` への `push`、毎週月曜 0:00 UTC の `schedule` で `mise run check` を実行する (ubuntu-latest で `jdx/mise-action` を使ってツールを導入し、`mise run ci:setup` (`go mod download` と `npm ci`) の後に `check` を実行し、`git status --porcelain` で差分と未追跡ファイルを検証する。Linux の `go test -race` は cgo を要するため、`backend:test` が `go env GOOS` を見て `CGO_ENABLED=1` をコマンド単位で上書きする。`check` は `fmt` の完了後に `lint`、`vuln`、`test` を並列で実行する。`actions/checkout` と `jdx/mise-action` の `uses` はタグではなくコミット SHA で固定する。ADR 0035。issue 0232)
